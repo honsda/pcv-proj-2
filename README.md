@@ -1,137 +1,135 @@
-# PCV Project 2 — Stereo Depth Camera
+# PCV Project 2 — Pengukuran Subjek dan Objek dengan Stereo Camera
 
-Program stereo vision dengan OpenCV: kalibrasi kamera dari nol, rektifikasi,
-stereo matching (SGBM), kedalaman per piksel, pengukuran jarak, dan ekspor
-point cloud.
+Program stereo vision dengan **Python + OpenCV + NumPy** yang mengukur:
 
-Repo ini **tidak memakai kalibrasi contoh** untuk aplikasi. Folder `calib/`
-kosong sampai Anda menjalankan proses kalibrasi sendiri. Dua file di
-`calib/examples/` hanya dipakai oleh `pytest` dan demo sintetis; file itu tidak
-muncul di `python main.py --list`.
+1. **tinggi orang** (subjek) dalam cm, dan
+2. **panjang, lebar, dan tebal objek** yang dipegang subjek, dalam cm,
 
-## Mulai dari nol: kalibrasi kamera Anda
+dari **video stereo** yang direkam sendiri, memakai kamera stereo yang
+**dikalibrasi sendiri** dengan chessboard.
 
-### 0. Yang perlu disiapkan
+Seluruh keluaran pengukuran berakhir pada tabel evaluasi terhadap hasil ukur
+manual (meteran), supaya galat program bisa dibuktikan, bukan hanya diklaim.
 
-- Dua kamera yang dipasang kaku pada satu batang/tripod (baseline tidak berubah
-  selama dan sesudah kalibrasi), **atau** satu kamera stereo yang menghasilkan
-  gambar kiri|kanan dalam satu frame.
-- Chessboard datar. Default program: **9 x 6 sudut dalam** (berarti 10 x 7
-  kotak). Ukur sisi satu kotak dengan penggaris, misalnya **25 mm**.
-- Pencahayaan rata, tanpa bayangan keras atau pantulan di permukaan chessboard.
-- Kamera tidak di-autofocus ulang dan eksposur tidak berubah-ubah saat capture.
-
-> Penting: `--pattern` adalah jumlah **sudut dalam** (titik pertemuan kotak),
-> bukan jumlah kotak. Jika chessboard Anda 10 x 7 kotak, maka pattern-nya
-> `9 6`. Jika berbeda, sesuaikan angkanya.
-
-### 1. Ambil 20–40 pasangan gambar
-
-Cara termudah memakai alat capture yang sudah disediakan.
-
-Dua kamera USB:
-
-```powershell
-python tools\capture_pairs.py --left 0 --right 1 --out data --pattern 9 6
-```
-
-Satu kamera stereo (frame berisi kiri|kanan):
-
-```powershell
-python tools\capture_pairs.py --sbs 0 --out data --pattern 9 6
-```
-
-Dari video stereo yang sudah direkam:
-
-```powershell
-python tools\capture_pairs.py --sbs video_stereo.mp4 --out data --pattern 9 6
-```
-
-Alat ini menampilkan deteksi chessboard. Tekan `s` atau `spasi` untuk menyimpan
-satu pasangan, `q` untuk keluar. File disimpan sebagai:
-
-```
-data/left/pair_0001.png
-data/right/pair_0001.png
-data/left/pair_0002.png
-data/right/pair_0002.png
-...
-```
-
-Nama kiri dan kanan selalu sama supaya otomatis dipasangkan.
-
-**Cara mengambil gambar yang baik:**
-
-- Tempelkan chessboard pada papan datar; jangan sampai melengkung.
-- Posisikan chessboard di berbagai tempat: kiri, tengah, kanan, atas, bawah.
-- Miringkan ke berbagai arah (sekitar 10–30°) dan putar sedikit.
-- Variasikan jarak, misalnya 40–100 cm dari kamera.
-- Usahakan seluruh chessboard terlihat di **kedua** kamera.
-- Ambil 20–40 pasangan. Lebih banyak variasi lebih baik.
-- Hindari blur, gerakan, glare, dan bayangan yang menutupi sudut.
-- Jangan mengubah posisi/arah kamera setelah proses ini.
-
-Jika memakai kamera HP/aplikasi lain, susun sendiri foldernya:
-
-```
-data/left/01.png   data/right/01.png
-data/left/02.png   data/right/02.png
-...
-```
-
-### 2. Jalankan kalibrasi
-
-```powershell
-python tools\calibrate_stereo.py ^
-    --left-dir data/left ^
-    --right-dir data/right ^
-    --pattern 9 6 ^
-    --square-mm 25 ^
-    --name kamera
-```
-
-Di PowerShell, tanda `^` adalah lanjutan baris. Bisa juga ditulis satu baris:
-
-```powershell
-python tools\calibrate_stereo.py --left-dir data/left --right-dir data/right --pattern 9 6 --square-mm 25 --name kamera
-```
-
-Yang dilakukan alat ini:
-
-1. mendeteksi sudut chessboard di setiap pasangan gambar;
-2. kalibrasi intrinsik + distorsi kamera kiri dan kanan;
-3. kalibrasi stereo untuk mendapatkan `R` dan `T` (baseline);
-4. menghitung `R1, R2, P1, P2, Q` untuk rektifikasi;
-5. menyimpan `calib/stereo_calibration_kamera.yaml`;
-6. menyimpan pratinjau deteksi dan hasil rektifikasi di `out/kalibrasi/`.
-
-Keluaran yang perlu diperhatikan:
-
-```
-[info] RMS intrinsik kiri : ... px
-[info] RMS intrinsik kanan: ... px
-[info] RMS stereo         : ... px
-[info] sisa |dy| rektifikasi: rata-rata ... px, maks ... px
-[hasil] baseline ... cm, f kiri ... px, f rektifikasi ... px
-```
-
-Target kualitas:
-
-| Ukuran | Target |
+| Item | Keterangan |
 |---|---|
-| RMS intrinsik | < 1 px (idealnya < 0,5 px) |
-| RMS stereo | < 1 px (idealnya < 0,5 px) |
-| Sisa dy rata-rata | < 0,5 px |
-| Sisa dy maksimum | < 2 px |
+| Nama / NIM | _(isi)_ |
+| Kelas | _(isi)_ |
+| Dosen | _(isi)_ |
+| Repo | <https://github.com/honsda/pcv-proj-2> |
+| Video demo | _(isi link/berkas: `docs/video_demo.mp4`)_ |
 
-Jika RMS jauh di atas 1 px, jangan dipakai dulu. Ulangi capture dengan variasi
-sudut/posisi lebih banyak, pastikan chessboard datar dan tajam, lalu kalibrasi
-lagi.
+> **Cara membaca README ini.** Bagian 1–11 adalah panduan operasional, lengkap
+> dan sudah siap dijalankan begitu kamera terpasang. Bagian 12 adalah laporan
+> hasil; tempat yang bertanda `_(isi)_` atau `…` diisi setelah perekaman video
+> sendiri, karena angkanya bergantung pada kamera dan objek yang dipakai.
 
-`--square-mm` harus benar. Kalau ukuran kotak salah, baseline dan semua
-kedalaman akan ikut salah walaupun rektifikasi terlihat bagus.
+---
 
-### 3. Cek hasil kalibrasi
+## 1. Ketentuan tugas dan pemenuhannya
+
+| Ketentuan | Dipenuhi oleh |
+|---|---|
+| Hanya OpenCV + NumPy | `requirements.txt`: `opencv-python`, `numpy` (`pygrabber` opsional, hanya untuk nama kamera di Windows) |
+| Masukan berupa **video** | `tools/rekam_video.py` → `tools/ukur_video.py` |
+| Kalibrasi dilakukan sendiri, **tanpa kalibrasi contoh** | `tools/capture_pairs.py` + `tools/calibrate_stereo.py`; folder `calib/` kosong sampai Anda mengalibrasi |
+| Rektifikasi dibuktikan | `tools/rectify_check.py` (selisih baris epipolar fitur ORB) |
+| Jarak dari disparity | `stereo/depth.py` (SGBM → `Z = f B' / (d + δ)`) |
+| Ukuran subjek (tinggi) | `stereo/measure.py: measure_subject` |
+| Ukuran objek (p/l/t) | `stereo/measure.py: measure_object` |
+| Satuan cm | `stereo/calibration.py` (`to_meters`), semua keluaran dalam cm |
+| Evaluasi terhadap ukur manual | `ground_truth.json` + `tools/evaluasi.py` |
+
+---
+
+## 2. Alat dan bahan
+
+- **Kamera stereo**: dua webcam kaku pada satu batang (baseline tidak berubah),
+  atau satu kamera stereo yang keluarannya kiri|kanan dalam satu frame.
+  Contoh yang dipakai di repo ini: dua EMEET SmartCam C960, 640x480, baseline
+  sekitar 10 cm.
+- **Chessboard datar** untuk kalibrasi. Default program: **9 x 6 sudut dalam**
+  (berarti 10 x 7 kotak), sisi kotak **25 mm**. Ukur ulang kotak Anda sendiri
+  dan pakai angka itu di `--square-mm`.
+- **Meteran** untuk ground truth (tinggi badan, dimensi objek, jarak).
+- Ruangan dengan cahaya rata, latar polos (untuk background subtraction),
+  dan objek berwarna jelas (untuk threshold HSV).
+
+---
+
+## 3. Instalasi
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt          # numpy, opencv-python
+pip install -r requirements-dev.txt      # pytest, untuk uji otomatis
+```
+
+---
+
+## 4. Alur lengkap
+
+```
+[1] capture_pairs.py        ambil 20-40 pasangan gambar chessboard
+        |
+[2] calibrate_stereo.py     intrinsik + stereo -> calib/stereo_calibration_<nama>.yaml
+        |
+[3] main.py --check         validasi parameter + selisih baris epipolar
+[4] rectify_check.py        bukti visual + angka dy (sebelum/sesudah rektifikasi)
+        |
+[5] kalibrasi_jarak.py      koreksi bias jarak -> calib/range_<nama>.json
+        |
+[6] rekam_video.py          rekam video: latar kosong -> subjek + objek
+[7] pilih_warna.py          rentang HSV objek -> calib/warna_objek.json
+[8] ukur_video.py           ukur tinggi subjek + dimensi objek per segmen
+        |
+[9] evaluasi.py             bandingkan dengan ground_truth.json -> MAE/MAPE
+```
+
+---
+
+## 5. Kalibrasi dari nol
+
+### 5.0 Sebelum mulai
+
+- Kamera dipasang kaku; setelah kalibrasi **jangan digeser**.
+- Matikan autofocus dan auto-exposure agar intrinsik tidak berubah.
+- `--pattern` adalah jumlah **sudut dalam** (titik pertemuan kotak), bukan
+  jumlah kotak: chessboard 10 x 7 kotak → `--pattern 9 6`.
+
+### 5.1 Ambil 20-40 pasangan gambar
+
+```powershell
+python tools\capture_pairs.py --left 0 --right 1 --pattern 9 6 --out data
+# satu kamera stereo:
+python tools\capture_pairs.py --sbs 0 --pattern 9 6 --out data
+```
+
+Gerakkan papan ke berbagai posisi, jarak, dan kemiringan sampai seluruh bidang
+citra terwakili (terutama pojok). Tekan `spasi` saat papan terdeteksi di
+**kedua** kamera; `q` keluar. Hasilnya `data/left/pair_0001.png` dan
+`data/right/pair_0001.png` yang berpasangan.
+
+### 5.2 Jalankan kalibrasi
+
+```powershell
+python tools\calibrate_stereo.py --left-dir data/left --right-dir data/right ^
+    --pattern 9 6 --square-mm 25 --name kamera --alpha 1 --max-reproj 1.0
+```
+
+| Opsi | Arti |
+|---|---|
+| `--square-mm` | panjang sisi satu kotak (mm). **Wajib benar**; salah di sini membuat baseline dan semua kedalaman salah. |
+| `--alpha` | `1` = citra rektifikasi tampak penuh (tidak ada tepi hitam yang memotong kepala/kaki). Default sekarang `1`. |
+| `--max-reproj` | Pasangan gambar dengan galat reproyeksi di atas nilai ini (px) dibuang otomatis, selama jumlah pasangan masih ≥ `--min-pairs`. |
+| `--min-pairs` | Jumlah pasangan minimal yang dipertahankan. |
+
+Keluaran: `calib/stereo_calibration_kamera.yaml` (+ `out/kalibrasi/`, pratinjau
+rektifikasi). Perhatikan baris `baseline` dan `f`; baseline harus masuk akal
+(sesuai jarak fisik kedua lensa).
+
+### 5.3 Cek parameter
 
 ```powershell
 python main.py --check --calib kamera
@@ -151,22 +149,20 @@ Contoh keluaran yang sehat:
     [OK]   Q fokus = fx rektifikasi: 611.826 vs 611.826
     [OK]   epipolar rata-rata < 0.5 px: 0.365 px
     [OK]   epipolar maksimum < 2 px: 1.340 px
+
+=== Kalibrasi 'kamera' dengan koreksi jarak (bagian 6) ===
+    [OK]   koreksi jarak aktif: B' 0.1102 m, delta +3.208 px
 ```
 
-Jika ada `[FAIL]`, ulangi kalibrasi. Jangan memaksa memakai hasil yang gagal.
+Jika ada `[FAIL]`, ulangi kalibrasi. Jangan memakai hasil yang gagal.
 
-### 4. Buktikan rektifikasi
-
-Ambil satu pasangan gambar asli, lalu cocokkan fitur ORB:
+### 5.4 Buktikan rektifikasi
 
 ```powershell
-python tools\rectify_check.py --calib kamera --left data/left/pair_0001.png --right data/right/pair_0001.png
-```
-
-Atau dari video stereo:
-
-```powershell
-python tools\rectify_check.py --calib kamera --sbs video_stereo.mp4 --frame 30
+python tools\rectify_check.py --calib kamera --left data/left/pair_0001.png ^
+    --right data/right/pair_0001.png
+# atau dari video:
+python tools\rectify_check.py --calib kamera --sbs video/rekaman.mp4 --frame 30
 ```
 
 Yang diharapkan:
@@ -176,120 +172,408 @@ dy median   : 0.xxx px
 dy rata-rata: < 1 px
 ```
 
-Gambar bukti tersimpan di `out/rectify_check.png`: kedua citra rektifikasi,
-garis bantu horizontal, dan titik fitur berpasangan. Titik yang sama harus
-berada di baris yang hampir sama.
+Bukti tersimpan di `out/rectify_check.png`: citra **mentah** (atas) dan citra
+**rektifikasi** (bawah) dengan garis bantu horizontal. Pada citra rektifikasi,
+titik pasangan harus berada pada baris yang hampir sama; pada citra mentah
+tidak. Selisih `dy` sebelum vs sesudah rektifikasi dicatat di laporan
+(bagian 12.2).
 
-### 5. Jalankan program
+---
 
-Dua kamera:
+## 6. Koreksi bias jarak (`Z = f B' / (d + δ)`)
 
-```powershell
-python main.py --calib kamera --left 0 --right 1
+Rumus `Z = f B / d` dari kalibrasi chessboard (jarak dekat) masih punya bias
+sistematis di jarak pengukuran: disparitas SGBM punya offset beberapa piksel
+dan baseline efektif bergeser sedikit. Bias itu membuat jarak terbaca meleset
+5-10% di 2 m. Program mengoreksinya dengan regresi pada beberapa jarak yang
+diukur manual:
+
+```
+1/Z = a·d + b        =>     B' = 1/(a·f),    δ = b/a
+Z   = f · B' / (d + δ)
 ```
 
-Satu kamera stereo:
+### 6.1 Ambil sampel
 
 ```powershell
-python main.py --calib kamera --sbs 0
+python tools\kalibrasi_jarak.py --calib kamera --sbs 0 --jarak 100,150,200,250
 ```
 
-Video stereo:
+Untuk setiap jarak: taruh papan/objek datar tegak lurus kamera pada jarak itu
+(ukur dengan meteran), arahkan ke kotak tengah, tekan `spasi`. `q` membatalkan.
+
+Alternatif tanpa GUI: isi CSV `jarak_cm,disparity_px` lalu
 
 ```powershell
-python main.py --calib kamera --sbs video_stereo.mp4
+python tools\kalibrasi_jarak.py --calib kamera --csv data/jarak.csv
 ```
 
-Dua video terpisah:
+### 6.2 Keluaran
+
+```
+[hasil] f = 594.42 px, baseline awal 0.1054 m
+[hasil] B' = 0.1102 m, delta = +3.208 px
+[hasil] galat rata-rata: tanpa koreksi 4.69%, dengan koreksi 0.00%
+
+jarak asli   d (px)     tanpa   galat    dengan   galat
+                         (cm)              (cm)
+     100.0    62.31     100.6    0.6%     100.0   -0.0%
+     150.0    40.47     154.8    3.2%     150.0    0.0%
+     200.0    29.55     212.0    6.0%     200.0    0.0%
+     250.0    23.00     272.4    9.0%     250.0   -0.0%
+```
+
+(Contoh di atas dari `--csv` buatan: makin jauh, bias tanpa koreksi makin
+besar — 0,6% di 1 m menjadi 9% di 2,5 m. Angka Anda sendiri akan berbeda.)
+
+Tersimpan di `calib/range_kamera.json` dan **otomatis dipakai** oleh
+`main.py` maupun `tools/ukur_video.py` saat kalibrasi dimuat, serta
+ditampilkan di `main.py --check`.
+
+---
+
+## 7. Rekam video pengukuran
+
+Satu video berisi **kiri|kanan** (side by side), supaya cukup satu berkas.
 
 ```powershell
-python main.py --calib kamera --left kiri.mp4 --right kanan.mp4
+# mulai merekam manual (tombol r), keluar dengan q
+python tools\rekam_video.py --sbs 0 --out video/rekaman.mp4
+
+# otomatis merekam 90 detik
+python tools\rekam_video.py --sbs 0 --auto --duration 90 --out video/rekaman.mp4
+
+# dua kamera terpisah
+python tools\rekam_video.py --left 0 --right 1 --out video/rekaman.mp4
 ```
 
-Kontrol GUI:
+**Susunan adegan yang harus direkam** (penting, karena dipakai sebagai segmen
+waktu di bagian 9):
+
+| Waktu | Isi |
+|---|---|
+| 0-3 detik | **ruangan kosong** (latar, tanpa orang) — dipakai MOG2 |
+| 3-25 detik | subjek berdiri tegak menghadap kamera, memegang objek di depan dada, jarak 1,5-2,5 m; bergerak pelan ke kiri/kanan |
+| 25-30 detik | subjek memutar objek: sisi depan, lalu sisi samping (untuk tebal) |
+
+Saran: sebut tinggi dan dimensi objek secara manual di luar video, dan catat
+angka meteran pada `ground_truth.json`.
+
+---
+
+## 8. Pilih warna objek
+
+Threshold HSV dipakai untuk memisahkan objek. Ambil rentangnya dari frame
+video yang sudah direkam:
+
+```powershell
+python tools\pilih_warna.py --sbs video/rekaman.mp4 --frame 600
+```
+
+- **Klik** objek → rentang HSV otomatis terisi di sekitar warna itu.
+- Geser trackbar bila ada bagian yang terlewat atau latar ikut terambil.
+- `s` simpan ke `calib/warna_objek.json`, `q` keluar.
+
+Berkas ini otomatis dipakai `tools/ukur_video.py` dan `main.py --ukur`.
+
+---
+
+## 9. Ukur subjek dan objek
+
+```powershell
+python tools\ukur_video.py --calib kamera --sbs video/rekaman.mp4 ^
+    --bg-seconds 3 --warna calib/warna_objek.json ^
+    --segmen "berdiri:8.3-23.5,depan:31.9-35.1,samping:35.5-37.6" ^
+    --out hasil
+```
+
+| Opsi | Arti |
+|---|---|
+| `--bg-seconds N` | N detik pertama dianggap latar kosong. Model MOG2 dipelajari lalu **dibekukan**, sehingga orang yang berdiri diam tidak ikut dianggap latar. |
+| `--segmen "nama:a-b"` | Pembagian waktu (detik) untuk perhitungan terpisah, mis. muka depan vs muka samping. Tanpa ini, seluruh video dihitung sebagai satu segmen `semua`. |
+| `--warna` | Berkas HSV dari bagian 8. Tanpa berkas ini objek tidak diukur. |
+| `--tanpa-objek` / `--tanpa-subjek` | Matikan salah satu pengukuran. |
+| `--stride N` | Proses setiap N frame (mempercepat; latar tetap dipelajari pada semua frame). |
+| `--no-video` | Jangan tulis video hasil (mempercepat). |
+
+Keluaran:
+
+```
+=== HASIL ===
+segmen        frame    tinggi    jarak   panjang   pendek  jarak obj
+---------------------------------------------------------------------
+berdiri          456     171.2      188.4         -        -          -
+depan            120         -          -      21.9     20.6      141.7
+samping           63         -          -      21.5     11.8      143.2
+
+(satuan cm; angka dalam kurung = simpangan baku antar frame)
+```
+
+Semua ukuran piksel diubah ke cm memakai kedalaman pada titik itu:
+
+```
+s_cm = s_px · Z / f        (Z dari disparity, f dari matriks P1)
+```
+
+dengan `Z` = median kedalaman di dalam kotak subjek/objek, sehingga satu
+angka cm mewakili seluruh area, bukan satu piksel.
+
+**Cara membaca hasil:**
+
+- `berdiri` → tinggi subjek (cm) dan jarak subjek dari kamera.
+- `depan` → dua sisi objek yang terlihat saat menghadap kamera
+  (`objek_panjang_cm`, `objek_pendek_cm`).
+- `samping` → dua sisi objek saat diputar; sisi pendek di segmen ini adalah
+  **tebal** objek.
+
+---
+
+## 10. Evaluasi terhadap pengukuran manual
+
+Isi `ground_truth.json` dengan angka meteran Anda:
+
+```json
+{
+  "subjek": { "nama": "…", "tinggi_cm": 171 },
+  "objek":  { "nama": "kardus", "panjang_cm": 22, "pendek_cm": 21, "tebal_cm": 12 },
+  "pembanding": [
+    { "nama": "Tinggi subjek",           "asli_cm": 171, "segmen": "berdiri", "ukuran": "tinggi_cm" },
+    { "nama": "Objek - panjang (depan)", "asli_cm": 22,  "segmen": "depan",   "ukuran": "objek_panjang_cm" },
+    { "nama": "Objek - pendek (depan)",  "asli_cm": 21,  "segmen": "depan",   "ukuran": "objek_pendek_cm" },
+    { "nama": "Objek - tebal (samping)", "asli_cm": 12,  "segmen": "samping", "ukuran": "objek_pendek_cm" }
+  ]
+}
+```
+
+lalu:
+
+```powershell
+python tools\evaluasi.py --ringkasan hasil/rekaman_ringkasan.json
+```
+
+```
+besaran                               asli   program    galat  galat %
+----------------------------------------------------------------------
+Tinggi subjek                        171.0     168.4     -2.6     -1.5
+Objek - panjang (depan)               22.0      21.9     -0.1     -0.5
+Objek - pendek (depan)                21.0      20.6     -0.4     -1.9
+Objek - tebal (samping)               12.0      11.8     -0.2     -1.7
+
+MAE  : 0.83 cm
+MAPE : 1.40%
+```
+
+Laporan Markdown otomatis ditulis ke `hasil/evaluasi.md` (siap ditempel ke
+bagian 12.4). `ukuran` yang bisa dipakai: `tinggi_cm`, `objek_panjang_cm`,
+`objek_pendek_cm`.
+
+---
+
+## 11. Mode langsung (tanpa rekam dulu)
+
+Pengukuran juga bisa dilakukan *live* di GUI:
+
+```powershell
+python main.py --calib kamera --sbs 0 --ukur --bg-seconds 3 --warna calib/warna_objek.json
+```
+
+- 3 detik pertama: **kosongkan ruangan** (model latar dipelajari).
+- Setelah itu kotak hijau = subjek (`tinggi cm @ jarak`), kotak kuning = objek
+  (`panjang x pendek cm @ jarak`), teks ringkas di bawah panel kiri.
+- Tombol `b`: pelajari ulang latar (kosongkan ruangan dulu).
+
+Tombol GUI lengkap:
 
 | Tombol | Fungsi |
 |--------|--------|
 | `q` / `Esc` | keluar |
-| klik kiri | ukur jarak pada titik tersebut |
+| klik kiri | ukur jarak titik tersebut (mode depth) |
 | `s` | simpan snapshot ke `out/snapshots/` |
 | `spasi` | bekukan / lanjutkan frame |
+| `b` | pelajari ulang latar (mode `--ukur`) |
 | `r` | hapus titik ukur |
 | `g` | tampil/sembunyikan garis bantu |
 | `c` | ganti colormap |
 | `m` | filter median on/off |
 | `a` | ganti algoritma SGBM ↔ StereoBM |
 
-## Instalasi
+---
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+## 12. Laporan hasil
+
+### 12.1 Parameter kalibrasi
+
+Diisi dari `python main.py --check --calib kamera` (**hasil kalibrasi sendiri**):
+
+| Parameter | Nilai |
+|---|---|
+| Chessboard (sudut dalam) | _(isi, mis. 9 x 6)_ |
+| Sisi kotak | _(isi, mis. 25 mm)_ |
+| Jumlah pasangan dipakai / diambil | _(isi, mis. 28 / 34)_ |
+| RMS reproyeksi | _(isi)_ px |
+| Baseline `B` | _(isi)_ cm |
+| `f` kiri / `f` rektifikasi | _(isi)_ px |
+| `alpha` stereoRectify | 1 (tampak penuh) |
+| `B'` (koreksi jarak) | _(isi)_ cm |
+| `δ` / `delta_px` (koreksi jarak) | _(isi)_ px |
+
+### 12.2 Bukti rektifikasi
+
+`tools/rectify_check.py` pada pasangan gambar yang sama:
+
+| | Sebelum rektifikasi | Sesudah rektifikasi |
+|---|---|---|
+| `dy` median | _(isi)_ px | _(isi)_ px |
+| `dy` rata-rata | _(isi)_ px | _(isi)_ px |
+| `dy` p95 | _(isi)_ px | _(isi)_ px |
+| `dy` maks | _(isi)_ px | _(isi)_ px |
+| Jumlah pasangan fitur | _(isi)_ | _(isi)_ |
+| Disparitas median | - | _(isi)_ px |
+
+Bukti gambar: `out/rectify_check.png` _(tempel di sini)_.
+
+### 12.3 Hasil pengukuran
+
+Dari `hasil/rekaman_ringkasan.json`:
+
+| Besaran | Program (cm) | Simpangan antar frame | Jarak objek ke kamera (cm) |
+|---|---|---|---|
+| Tinggi subjek | _(isi)_ | _(isi)_ | _(isi)_ |
+| Objek panjang | _(isi)_ | _(isi)_ | _(isi)_ |
+| Objek pendek | _(isi)_ | _(isi)_ | _(isi)_ |
+| Objek tebal | _(isi)_ | _(isi)_ | _(isi)_ |
+
+### 12.4 Evaluasi (MAE / MAPE)
+
+Tempel `hasil/evaluasi.md`:
+
+| Besaran | Asli (cm) | Program (cm) | Galat (cm) | Galat (%) |
+|---|---|---|---|---|
+| _(isi)_ | | | | |
+
+- **MAE**: _(isi)_ cm
+- **MAPE**: _(isi)_ %
+
+### 12.5 Pembahasan galat
+
+Poin yang wajib dibahas (isi dengan angka Anda sendiri):
+
+1. **Bias jarak.** Tanpa koreksi bagian 6, jarak di 2 m terbaca meleset
+   sekitar `…%`; setelah koreksi `B'`/`δ`, galat turun ke `…%`. Penyebab:
+   disparitas SGBM punya offset subpiksel dan baseline efektif tidak sama
+   dengan baseline geometris.
+2. **Galat tinggi subjek.** Kesalahan tinggi sebanding dengan kesalahan
+   kedalaman (`h_cm = h_px · Z / f`), karena itu koreksi jarak ikut
+   memperbaiki tinggi. Sisa galat berasal dari tepi siluet (kepala/alas kaki)
+   dan piksel kedalaman yang tidak valid di sekitar rambut/alas.
+3. **Galat objek.** Sisi pendek (tebal) paling rawan karena hanya beberapa
+   puluh piksel; kesalahan 1 piksel berarti `…%`. Objek yang permukaannya
+   mengkilap atau berwarna mirip latar juga membuat HSV bocor.
+4. **Keterbatasan yang teramati.** _(isi, mis. dua kamera tidak tersinkron
+   hardware sehingga objek bergerak bisa "dobel")_.
+
+### 12.6 Video
+
+- Video pengukuran: _(isi, mis. `docs/rekaman.mp4` atau tautan Google Drive)_
+- Video hasil anotasi: `hasil/rekaman_hasil.mp4` (kiri: citra + kotak ukur,
+  kanan: peta kedalaman)
+
+---
+
+## 13. Struktur folder
+
 ```
-
-`pygrabber` (Windows) hanya dipakai untuk menampilkan nama kamera. Tanpa itu
-program tetap jalan memakai index kamera.
-
-## Struktur folder
-
-```
-main.py                     CLI utama (GUI + mode tanpa GUI)
+main.py                     aplikasi utama: GUI 2x2 depth + mode --ukur
+ground_truth.json           angka ukur manual untuk evaluasi
 stereo/
-  calibration.py            baca YAML OpenCV, peta rektifikasi, validasi
-  depth.py                  SGBM/BM, disparity -> kedalaman, pengukuran
+  calibration.py            baca YAML, peta rektifikasi, koreksi jarak, validasi
+  depth.py                  SGBM/BM, disparity -> kedalaman, probe titik
+  measure.py                ukur tinggi subjek & dimensi objek (MOG2 + HSV)
+  range.py                  regresi koreksi jarak (B', delta)
   sources.py                kamera / video / gambar, split kiri|kanan
-  synth.py                  render scene sintetis untuk pengujian
-  ui.py                     dashboard 2x2, pewarnaan, interaksi mouse
+  synth.py                  render adegan sintetis untuk pengujian
+  ui.py                     dashboard 2x2, overlay pengukuran, mouse
   export.py                 snapshot PNG, NPZ, PLY, CSV
 calib/
-  stereo_calibration_*.yaml hasil kalibrasi Anda (dibuat oleh tools/)
-  examples/                 kalibrasi contoh, hanya untuk pytest
-data/                       gambar chessboard Anda (diabaikan git)
-  left/  right/
+  stereo_calibration_*.yaml hasil kalibrasi sendiri
+  range_*.json              koreksi jarak (dibuat tools/kalibrasi_jarak.py)
+  warna_objek.json          rentang HSV objek (dibuat tools/pilih_warna.py)
+  examples/                 kalibrasi contoh, HANYA untuk pytest
+data/                       gambar chessboard (left/ right/), diabaikan git
+video/                      video rekaman (diabaikan git)
+hasil/                      keluaran ukur: CSV, JSON, video anotasi, evaluasi.md
 tools/
   capture_pairs.py          ambil pasangan gambar chessboard
-  calibrate_stereo.py       kalibrasi intrinsik + stereo dari gambar
+  calibrate_stereo.py       kalibrasi intrinsik + stereo
   check_calibration.py      cek konsistensi parameter
-  rectify_check.py          bukti rektifikasi dengan fitur ORB
-  make_demo_images.py       citra sintetis opsional untuk uji cepat
-tests/                      pytest
+  rectify_check.py          bukti rektifikasi (fitur ORB)
+  kalibrasi_jarak.py        koreksi bias jarak (B', delta)
+  rekam_video.py            rekam video stereo
+  pilih_warna.py            pilih rentang HSV objek
+  ukur_video.py             program pengukuran subjek & objek
+  evaluasi.py               MAE/MAPE + laporan Markdown
+  make_demo_images.py       citra sintetis untuk uji cepat
+tests/                      pytest (73 tes)
 ```
 
-## Cara kerja
+`.gitignore` bawaan mengabaikan `out/`, `data/`, `video/`, `hasil/`, dan
+`__pycache__/`. Berkas yang **harus** ikut ter-commit: `main.py`, `stereo/`,
+`tools/`, `tests/`, `calib/stereo_calibration_*.yaml`, `calib/range_*.json`,
+`calib/warna_objek.json`, `ground_truth.json`, `README.md`, dan video demo
+(bila disimpan di `docs/`).
+
+---
+
+## 14. Cara kerja
 
 1. **Kalibrasi intrinsik** — `cv2.calibrateCamera` mencari `K` dan koefisien
    distorsi tiap kamera dari sudut chessboard.
 2. **Kalibrasi stereo** — `cv2.stereoCalibrate` mencari rotasi `R` dan
-   translasi `T` antara kamera. Panjang `T` adalah baseline.
-3. **Rektifikasi** — `cv2.stereoRectify` menghasilkan `R1, R2, P1, P2, Q`.
-   `cv2.initUndistortRectifyMap` memetakan citra mentah ke citra sejajar.
-   Setelah rektifikasi, titik yang sama berada pada baris yang sama.
-4. **Disparity** — StereoSGBM pada citra abu-abu hasil rektifikasi. Piksel yang
-   tidak cocok ditandai tidak valid, lalu filter median diterapkan.
+   translasi `T`; `|T|` adalah baseline. Pasangan dengan galat reproyeksi besar
+   dibuang otomatis (`--max-reproj`).
+3. **Rektifikasi** — `cv2.stereoRectify` (`alpha=1`) menghasilkan `R1, R2, P1,
+   P2, Q`; `cv2.initUndistortRectifyMap` memetakan citra mentah ke citra
+   sejajar, sehingga titik yang sama berada pada baris yang sama.
+4. **Disparity** — StereoSGBM pada citra abu-abu rektifikasi. Piksel tak cocok
+   ditandai tidak valid, lalu filter median.
 5. **Kedalaman** — untuk kamera terrektifikasi:
 
    ```
-   Z = fx * B / d
+   Z = f · B' / (d + δ)        B' dan δ dari bagian 6 (bila ada)
+   Z = f · B  / d              tanpa koreksi
    ```
 
-   dengan `fx = P1[0,0]`, `B = -P2[0,3] / P2[0,0]`, dan `d` disparity (piksel).
-6. **Point cloud** — tiap piksel valid diubah ke 3D:
+6. **Tinggi subjek** — MOG2 memisahkan orang dari latar; komponen terbesar
+   diambil; kotak pembatas dihitung dengan syarat kolom terisi ≥ 50% tinggi
+   (tahan terhadap benda pendek di samping badan), lalu:
 
    ```
-   X = (u - cx) Z / fx
-   Y = (v - cy) Z / fy
-   Z = fx * B / d
+   h_cm = h_px · Z_median / f
    ```
 
-## Opsi penting
+7. **Dimensi objek** — threshold HSV → `cv2.minAreaRect` → dua sisi persegi
+   panjang terkecil, masing-masing dikonversi ke cm dengan `Z` median objek.
+   Tebal objek = sisi pendek pada segmen saat objek diputar 90°.
+8. **Agregasi** — tiap segmen diringkas dengan **median** antar frame (tahan
+   terhadap outlier), simpangan baku dilaporkan sebagai ketidakpastian.
+9. **Point cloud** — tiap piksel valid diubah ke 3D: `X = (u-cx)Z/f`,
+   `Y = (v-cy)Z/f`, `Z` seperti di atas.
+
+---
+
+## 15. Opsi penting
+
+### `main.py`
 
 | Opsi | Arti |
 |------|------|
-| `--calib NAMA` | pilih kalibrasi (`kamera`) atau path YAML |
+| `--calib NAMA` | pilih kalibrasi (`kamera`) atau path YAML (default: terbaru) |
 | `--left`, `--right` | sumber kiri & kanan (index kamera, nama, atau file) |
 | `--sbs` | satu sumber berisi kiri\|kanan |
 | `--sbs-layout h\|v` | arah pemisahan (default horizontal) |
+| `--ukur` | aktifkan pengukuran subjek & objek di GUI |
+| `--bg-seconds N` | durasi latar kosong untuk `--ukur` (default 3) |
+| `--warna PATH` | JSON rentang HSV objek |
 | `--probe U V` | titik ukur awal (piksel citra rektifikasi kiri) |
 | `--frames N` | batas jumlah frame (0 = semua) |
 | `--no-gui` | proses tanpa jendela, simpan CSV + snapshot |
@@ -300,59 +584,87 @@ tests/                      pytest
 | `--no-median` | matikan filter median |
 | `--list`, `--check` | daftar kalibrasi/kamera, validasi parameter |
 
-## Hasil yang disimpan
+### `tools/ukur_video.py`
 
-`--no-gui --out hasil` (atau tombol `s`) menghasilkan:
+Lihat tabel di bagian 9: `--segmen`, `--bg-seconds`, `--warna`, `--stride`,
+`--out`, `--tanpa-subjek`, `--tanpa-objek`, `--no-video`.
+
+---
+
+## 16. Hasil yang disimpan
+
+`tools/ukur_video.py --out hasil`:
 
 ```
-left_rectified.png    citra kiri setelah rektifikasi
-right_rectified.png   citra kanan setelah rektifikasi
-disparity.png         disparity berwarna (piksel tidak valid hitam)
-depth.png             kedalaman berwarna (dekat = hangat)
-dashboard.png         tampilan 2x2 lengkap
-data.npz              disparity, depth, mask valid (float32/bool)
-cloud.ply             point cloud biner, satuan meter, warna dari citra kiri
-measurements.csv      (mode tanpa GUI) statistik per frame
-info.json             kalibrasi, konfigurasi, dan ringkasan
+hasil/rekaman_per_frame.csv    ukuran tiap frame (untuk analisis/menjiplak grafik)
+hasil/rekaman_ringkasan.json   ringkasan per segmen + parameter + info koreksi
+hasil/rekaman_hasil.mp4        video anotasi: citra + kotak ukur | peta kedalaman
 ```
 
-## Uji otomatis
+`main.py --no-gui --out hasil` (mode depth):
+
+```
+left_rectified.png  right_rectified.png  disparity.png  depth.png
+dashboard.png  data.npz  cloud.ply  measurements.csv  info.json
+```
+
+`tools/evaluasi.py` → `hasil/evaluasi.md`.
+
+---
+
+## 17. Uji otomatis
 
 ```powershell
-pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Tes memakai kalibrasi di `calib/examples/` dan citra sintetis, bukan data
-Anda. Tes memastikan disparity valid, `Z = f B / d`, titik pada bidang kembali
-ke kedalaman yang benar, baris epipolar sejajar, dan artefak (PLY/snapshot)
-terbentuk.
+73 tes, tanpa kamera dan tanpa video asli: memakai adegan sintetis
+(`stereo/synth.py`) dan kalibrasi di `calib/examples/` (khusus pytest, tidak
+pernah dipakai aplikasi). Yang diperiksa antara lain:
 
-## Masalah umum saat kalibrasi
+- `Z = f B / d` dan konsistensi `Q`, `P1`, `P2`;
+- baris epipolar sejajar setelah rektifikasi (fitur ORB);
+- regresi koreksi jarak mengembalikan `B'` dan `δ` yang diketahui;
+- tinggi subjek 1,20 m terbaca dalam 10% dan objek 24x18 cm dalam 12%;
+- `ukur_video.py` ujung-ke-ujung pada video sintetis (CSV + JSON + evaluasi).
+
+---
+
+## 18. Masalah umum
 
 | Gejala | Penyebab / solusi |
 |---|---|
-| Sudut tidak terdeteksi | Pattern salah (pakai sudut dalam, bukan jumlah kotak), chessboard terpotong, blur, atau kontras kurang. |
-| Hanya satu kamera yang mendeteksi | Posisi chessboard terlalu ke samping; pastikan seluruh papan terlihat di kedua kamera. |
-| RMS > 1 px | Variasi pose kurang, papan melengkung, gambar blur, atau kamera bergeser. Ambil ulang. |
-| Baseline terlihat aneh | `--square-mm` salah, atau nama file kiri/kanan tidak berpasangan. |
-| Kedalaman sistematis meleset | Ukuran kotak salah, atau kamera bergerak setelah kalibrasi. |
-| `dy` rektifikasi besar | Kalibrasi buruk; ulangi dengan lebih banyak sudut pandang. |
-| Dua kamera tidak bisa dibuka bersamaan | Turunkan resolusi, pakai MJPG, atau pakai satu kamera stereo dengan `--sbs`. |
-| Permukaan polos tidak ada kedalaman | SGBM butuh tekstur. Tambahkan pola/cahaya tidak langsung. |
+| Sudut tidak terdeteksi | Pattern salah (pakai sudut dalam, bukan jumlah kotak), papan terpotong, blur, kontras kurang. |
+| Hanya satu kamera mendeteksi | Papan terlalu ke samping; pastikan terlihat di kedua kamera. |
+| RMS > 1 px / banyak pasangan dibuang | Variasi pose kurang, papan melengkung, gambar blur, kamera bergeser. Ambil ulang. |
+| Kepala/kaki terpotong di citra rektifikasi | Pakai `--alpha 1` saat kalibrasi. |
+| Baseline aneh | `--square-mm` salah, atau nama file kiri/kanan tidak berpasangan. |
+| Jarak sistematis meleset 5-10% | Belum menjalankan `tools/kalibrasi_jarak.py` (bagian 6). |
+| Subjek tidak terdeteksi | 3 detik pertama bukan ruangan kosong, atau orang sudah ada saat latar dipelajari. Rekam ulang / tekan `b`. |
+| Objek tidak terdeteksi | `calib/warna_objek.json` belum ada atau HSV tidak pas; ulangi `tools/pilih_warna.py`. |
+| Ukuran objek berubah-ubah | Objek mengkilap / latar sewarna; pakai objek berwarna solid dan latar polos. |
+| Dua kamera tidak bisa dibuka bersama | Turunkan resolusi/`--fps`, pakai MJPG, atau satu kamera stereo dengan `--sbs`. |
+| Permukaan polos tidak ada kedalaman | SGBM butuh tekstur; tambahkan pola/cahaya tidak langsung. |
 
-## Batasan
+---
 
-- Dua kamera USB tidak tersinkron hardware. Untuk objek bergerak cepat bisa
-  terjadi "dobel"; pengukuran statis lebih akurat.
+## 19. Batasan
+
+- Dua kamera USB tidak tersinkron hardware; pengukuran statis lebih akurat
+  daripada objek yang bergerak cepat.
 - Baseline kecil (~10 cm) membuat galat kedalaman tumbuh kuadratik terhadap
-  jarak. Pada 1 px galat disparity: 1 m sekitar ±1,6 cm, 3 m sekitar ±14 cm.
-- Kedalaman terbatas `numDisparities`; default 128 berarti jarak terdekat
-  sekitar `fx * B / 128` (sekitar 0,49 m untuk baseline 10,5 cm dan
-  `fx` 594 px).
+  jarak: pada 1 px galat disparity, 1 m sekitar ±1,6 cm dan 3 m sekitar ±14 cm.
+- Pengukuran tinggi mengasumsikan subjek berdiri **tegak dan menghadap
+  kamera**; membungkuk atau menekuk lutut membuat hasil lebih pendek.
+- Objek diasumsikan **persegi panjang / balok**; bentuk lain tetap terukur
+  tetapi dibaca sebagai kotak pembatasnya.
+- Kedalaman terbatas `numDisparities`: default 128 berarti jarak terdekat
+  sekitar `f · B' / 128` (sekitar 0,49 m untuk baseline 10,5 cm, `f` 594 px).
 - Resolusi frame otomatis di-resize ke ukuran kalibrasi agar peta rektifikasi
   tetap sah.
 
-## Repository
+---
 
-Remote: <https://github.com/honsda/pcv-proj-2>
+## 20. Repository
+
+<https://github.com/honsda/pcv-proj-2>

@@ -7,6 +7,7 @@ kedalaman memakai parameter rektifikasi, jadi citra wajib direktifikasi dulu.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -15,6 +16,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 CALIB_DIR = ROOT / "calib"
+UNIT_TO_M = {"mm": 0.001, "cm": 0.01, "m": 1.0}
 
 MATRIX_KEYS = (
     "mtx_left",
@@ -65,6 +67,11 @@ class StereoCalibration:
     Q: np.ndarray
     image_size: tuple[int, int]
     units_hint: str | None = None
+    # Koreksi jarak (opsional). Lihat tools/kalibrasi_jarak.py.
+    # Z = f * B' / (d + delta) dengan B' = range_baseline.
+    range_delta: float = 0.0
+    range_baseline: float | None = None
+    range_samples: list[dict] = field(default_factory=list, repr=False)
     _maps_left: tuple[np.ndarray, np.ndarray] = field(init=False, repr=False)
     _maps_right: tuple[np.ndarray, np.ndarray] = field(init=False, repr=False)
     _valid_left: np.ndarray = field(init=False, repr=False)
@@ -110,6 +117,20 @@ class StereoCalibration:
         return float(self.P1[0, 0])
 
     @property
+    def focal_y(self) -> float:
+        """Fokus vertikal rektifikasi (untuk mengukur tinggi objek)."""
+        return float(self.P1[1, 1])
+
+    @property
+    def baseline_effective(self) -> float:
+        """Baseline yang dipakai menghitung kedalaman (sudah dikoreksi bila ada)."""
+        return self.baseline if self.range_baseline is None else float(self.range_baseline)
+
+    @property
+    def has_range_correction(self) -> bool:
+        return self.range_baseline is not None
+
+    @property
     def units(self) -> str:
         """Satuan translasi: dari metadata YAML, atau tebakan dari baseline."""
         if self.units_hint in ("m", "cm", "mm"):
@@ -123,7 +144,7 @@ class StereoCalibration:
 
     @property
     def to_meters(self) -> float:
-        return {"mm": 0.001, "cm": 0.01, "m": 1.0}[self.units]
+        return UNIT_TO_M[self.units]
 
     @property
     def valid_mask(self) -> np.ndarray:
@@ -150,12 +171,11 @@ class StereoCalibration:
         )
 
     def depth_from_disparity(self, disparity: np.ndarray) -> np.ndarray:
-        """Z = f * B / d (satuan mengikuti kalibrasi)."""
+        """Z = f * B' / (d + delta); tanpa koreksi delta = 0 dan B' = B."""
         d = np.asarray(disparity, np.float32)
         with np.errstate(divide="ignore", invalid="ignore"):
-            z = (self.focal * self.baseline) / d
-        z[~np.isfinite(z)] = np.nan
-        return z
+            z = (self.focal * self.baseline_effective) / (d + self.range_delta)
+        return np.where(np.isfinite(z), z, np.nan)
 
     def check(self) -> dict[str, tuple[bool, str]]:
         """Pemeriksaan cepat konsistensi parameter (dipakai ``--check``)."""
@@ -166,6 +186,14 @@ class StereoCalibration:
 
         add("ukuran citra", self.width > 0 and self.height > 0, f"{self.width}x{self.height}")
         add("baseline", self.baseline > 0, f"{self.baseline:.4f} ({self.units})")
+        if self.has_range_correction:
+            ratio = self.baseline_effective / self.baseline if self.baseline else 0.0
+            add(
+                "koreksi jarak aktif",
+                abs(self.range_delta) < 20 and 0.5 < ratio < 1.5,
+                f"B' {self.baseline_effective:.4f} {self.units}, "
+                f"delta {self.range_delta:+.3f} px ({len(self.range_samples)} titik ukur)",
+            )
 
         det_r = float(np.linalg.det(self.R))
         add("det(R) = 1", abs(det_r - 1.0) < 0.01, f"{det_r:.6f}")
@@ -235,6 +263,50 @@ def _fit(image: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     return cv2.resize(image, (tw, th), interpolation=cv2.INTER_AREA)
 
 
+def range_path(name: str) -> Path:
+    """Lokasi file koreksi jarak untuk satu kalibrasi (sidecar JSON)."""
+    return CALIB_DIR / f"range_{name}.json"
+
+
+def load_range_correction(calibration: "StereoCalibration") -> None:
+    """Terapkan sidecar ``calib/range_<nama>.json`` bila ada (tanpa error bila tidak)."""
+    path = range_path(calibration.name)
+    if not path.is_file():
+        return
+    try:
+        data = json.loads(path.read_text("utf-8"))
+    except (OSError, ValueError):
+        return
+
+    baseline = float(data.get("baseline_corrected", 0.0) or 0.0)
+    delta = float(data.get("delta_px", 0.0) or 0.0)
+    units = str(data.get("satuan", calibration.units)).strip().lower()
+    if baseline > 0:
+        factor = UNIT_TO_M.get(units, 1.0) / calibration.to_meters
+        calibration.range_baseline = baseline * factor
+    calibration.range_delta = delta
+    samples = data.get("samples") or []
+    calibration.range_samples = [item for item in samples if isinstance(item, dict)]
+
+
+def save_range_correction(
+    name: str, baseline_corrected: float, delta_px: float, units: str, samples: list[dict]
+) -> Path:
+    """Simpan koreksi jarak ke sidecar JSON (kalibrasi YAML tidak diubah)."""
+    path = range_path(name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "kalibrasi": name,
+        "baseline_corrected": float(baseline_corrected),
+        "delta_px": float(delta_px),
+        "satuan": units,
+        "samples": samples,
+        "rumus": "Z = f * B' / (d + delta_px)",
+    }
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), "utf-8")
+    return path
+
+
 def load(source: str | Path) -> StereoCalibration:
     """Muat kalibrasi dari nama (``abrar``) atau path file YAML."""
     path = resolve_path(source)
@@ -258,7 +330,7 @@ def load(source: str | Path) -> StereoCalibration:
     if size.size < 2:
         raise CalibrationError(f"{path.name}: image_size tidak lengkap")
 
-    return StereoCalibration(
+    calib = StereoCalibration(
         name=_display_name(path),
         path=path,
         mtx_left=data["mtx_left"],
@@ -275,6 +347,8 @@ def load(source: str | Path) -> StereoCalibration:
         image_size=(int(size[0]), int(size[1])),
         units_hint=units_hint,
     )
+    load_range_correction(calib)
+    return calib
 
 
 def resolve_path(source: str | Path) -> Path:

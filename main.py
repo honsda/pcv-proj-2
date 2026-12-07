@@ -34,6 +34,12 @@ from stereo.calibration import (
     load,
 )
 from stereo.depth import DepthConfig, StereoDepth
+from stereo.measure import (
+    BackgroundModel,
+    load_hsv,
+    measure_object,
+    measure_subject,
+)
 from stereo.export import (
     format_cm,
     open_csv,
@@ -79,6 +85,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--list", action="store_true", help="daftar kalibrasi & kamera")
     parser.add_argument("--check", action="store_true", help="validasi parameter kalibrasi")
 
+    ukur = parser.add_argument_group("pengukuran subjek & objek")
+    ukur.add_argument("--ukur", action="store_true",
+                      help="ukur tinggi orang + objek langsung di GUI")
+    ukur.add_argument("--bg-seconds", type=float, default=3.0,
+                      help="detik awal untuk mempelajari latar kosong (default 3)")
+    ukur.add_argument("--warna", default="calib/warna_objek.json",
+                      help="rentang HSV objek dari tools/pilih_warna.py")
+
     group = parser.add_argument_group("stereo matching")
     group.add_argument("--algo", choices=("sgbm", "bm"), default="sgbm")
     group.add_argument("--num-disparities", type=int, default=128)
@@ -102,6 +116,44 @@ def make_stream(args, spec, loop=None) -> Stream:
         fps=args.fps,
         loop=args.loop if loop is None else loop,
     )
+
+
+def build_measurer(args):
+    """Siapkan pengukur subjek (latar MOG2) & objek (HSV) untuk mode --ukur."""
+    warmup = max(5, int(round(args.bg_seconds * args.fps)))
+    background = BackgroundModel(warmup_frames=warmup) if args.bg_seconds > 0 else None
+    hsv = None
+    color_path = Path(args.warna)
+    if color_path.is_file():
+        hsv = load_hsv(color_path)
+    else:
+        print(f"[info] {color_path} tidak ada: hanya tinggi orang yang diukur")
+    if background is None:
+        print("[info] --bg-seconds 0: latar tidak dipelajari, akurasi turun")
+    print(f"[info] ukur aktif: latar {args.bg_seconds:.1f} s ({warmup} frame)")
+    return background, hsv
+
+
+def update_measurement(state, left, result, calib, background, hsv) -> None:
+    """Isi ``state.overlay`` / ``state.measure_text`` dari satu frame."""
+    overlay = []
+    parts = []
+    if background is not None:
+        subject = measure_subject(left, result, calib, background)
+        if subject is not None:
+            overlay.append((subject.bbox, f"{subject.height_cm:.0f} cm", (80, 210, 160)))
+            parts.append(f"orang {subject.height_cm:.0f} cm @ {subject.distance_cm:.0f} cm")
+        elif not background.ready:
+            parts.append(f"pelajari latar {background.frames}/{background.warmup_frames}")
+    if hsv is not None:
+        obj = measure_object(left, result, calib, hsv[0], hsv[1])
+        if obj is not None:
+            panjang = max(obj.width_cm, obj.height_cm)
+            pendek = min(obj.width_cm, obj.height_cm)
+            overlay.append((obj.bbox, f"{panjang:.0f}x{pendek:.0f} cm", (70, 220, 235)))
+            parts.append(f"objek {panjang:.0f}x{pendek:.0f} cm @ {obj.distance_cm:.0f} cm")
+    state.overlay = tuple(overlay)
+    state.measure_text = "  |  ".join(parts)
 
 
 def build_source(args) -> StereoSource:
@@ -192,6 +244,9 @@ def run_gui(
     dashboard = Dashboard(calib)
     state = ViewState()
     probe: tuple[int, int] | None = tuple(args.probe) if args.probe else None
+    background = hsv = None
+    if args.ukur:
+        background, hsv = build_measurer(args)
     frozen = False
     frame_index = 0
     fps = 0.0
@@ -233,6 +288,11 @@ def run_gui(
                 last_time = now
                 frame_index += 1
 
+                if background is not None and not background.ready:
+                    background.learn(left)
+                if args.ukur:
+                    update_measurement(state, left, result, calib, background, hsv)
+
             state.probe = probe
             state.frozen = frozen
             state.fps = fps
@@ -273,6 +333,10 @@ def run_gui(
                 engine.reconfigure(algo="bm" if engine.config.algo == "sgbm" else "sgbm")
             elif key == ord("r"):
                 probe = None
+            elif key == ord("b") and background is not None:
+                background.reset()
+                state.measure_text = "latar diulang: kosongkan ruangan"
+                print("[info] latar dipelajari ulang (kosongkan ruangan)")
             elif key == ord("s"):
                 out = timestamped_dir(Path(args.out) / "snapshots")
                 save_artifacts(

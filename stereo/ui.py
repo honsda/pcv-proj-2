@@ -71,6 +71,8 @@ class ViewState:
     fps: float = 0.0
     frozen: bool = False
     valid_ratio: float = 0.0
+    measure_text: str = ""
+    overlay: tuple = ()
 
 
 class Dashboard:
@@ -133,6 +135,8 @@ class Dashboard:
 
         if state.probe is not None:
             self._draw_probe(canvas, state)
+        if state.overlay:
+            self._draw_overlay(canvas, state)
 
         self._draw_header(canvas, state)
         self._draw_footer(canvas, state, disp_lo, disp_hi, depth_lo, depth_hi)
@@ -176,6 +180,37 @@ class Dashboard:
             text(canvas, legend, (self.canvas_w - MARGIN - w, y + 24), GREY, 0.42)
 
     # ------------------------------------------------------------------ helper
+    def _draw_overlay(self, canvas: np.ndarray, state: ViewState) -> None:
+        """Gambar kotak hasil pengukuran subjek/objek pada panel kiri."""
+        ox, oy = self._left_origin
+        for bbox, tag, color in state.overlay:
+            x0, y0, x1, y1 = bbox
+            p0 = (int(ox + x0 * self.scale), int(oy + y0 * self.scale))
+            p1 = (int(ox + x1 * self.scale), int(oy + y1 * self.scale))
+            cv2.rectangle(canvas, p0, p1, color, 1, cv2.LINE_AA)
+            if tag:
+                tw = cv2.getTextSize(tag, cv2.FONT_HERSHEY_SIMPLEX, 0.42, 1)[0]
+                ty = max(oy + tw[1] + 4, p0[1] - 4)
+                cv2.rectangle(
+                    canvas,
+                    (p0[0], ty - tw[1] - 3),
+                    (p0[0] + tw[0] + 6, ty + 3),
+                    DARK,
+                    -1,
+                )
+                text(canvas, tag, (p0[0] + 3, ty - 1), color, 0.42)
+        if state.measure_text:
+            size = cv2.getTextSize(state.measure_text, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1)[0]
+            y = oy + self.panel_h - size[1] - 6
+            cv2.rectangle(
+                canvas,
+                (ox, y - 4),
+                (ox + size[0] + 8, y + size[1] + 4),
+                DARK,
+                -1,
+            )
+            text(canvas, state.measure_text, (ox + 4, y + size[1] - 2), ACCENT, 0.45)
+
     def _baseline_text(self) -> str:
         b = self.calib.baseline
         if self.calib.units == "m":

@@ -1,0 +1,44 @@
+{
+  "_catatan": [
+    "Isi angka asli (hasil ukur manual pakai meteran) dalam cm, lalu ganti null.",
+    "Segmen harus sama dengan --segmen di tools/ukur_video.py.",
+    "Ukuran yang bisa dipakai: tinggi_cm, objek_panjang_cm, objek_pendek_cm.",
+    "Jalankan: python tools/evaluasi.py --ringkasan hasil/<nama>_ringkasan.json"
+  ],
+  "subjek": {
+    "nama": "",
+    "tinggi_cm": null
+  },
+  "objek": {
+    "nama": "",
+    "panjang_cm": null,
+    "pendek_cm": null,
+    "tebal_cm": null
+  },
+  "pembanding": [
+    {
+      "nama": "Tinggi subjek",
+      "asli_cm": null,
+      "segmen": "berdiri",
+      "ukuran": "tinggi_cm"
+    },
+    {
+      "nama": "Objek - panjang (muka depan)",
+      "asli_cm": null,
+      "segmen": "depan",
+      "ukuran": "objek_panjang_cm"
+    },
+    {
+      "nama": "Objek - pendek (muka depan)",
+      "asli_cm": null,
+      "segmen": "depan",
+      "ukuran": "objek_pendek_cm"
+    },
+    {
+      "nama": "Objek - tebal (muka samping)",
+      "asli_cm": null,
+      "segmen": "samping",
+      "ukuran": "objek_pendek_cm"
+    }
+  ]
+}

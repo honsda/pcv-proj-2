@@ -54,6 +54,7 @@ class StereoResult:
     epipolar_mean: float
     epipolar_max: float
     used: int
+    alpha: float = 1.0
     skipped: list[str] = field(default_factory=list)
     first_pair: tuple[Path, Path] | None = None
 
@@ -156,6 +157,8 @@ def calibrate(
     pattern: tuple[int, int],
     square_mm: float,
     min_pairs: int = 8,
+    alpha: float = 1.0,
+    max_reproj: float = 1.0,
 ) -> StereoResult:
     cols, rows = pattern
     # Simpan koordinat dalam meter agar satuan YAML tidak ambigu.
@@ -208,19 +211,51 @@ def calibrate(
     print(f"\n[info] {len(object_points)} pasangan dipakai, resolusi {width}x{height}")
 
     criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 100, 1e-6)
-    rms_left, K1, D1, _, _ = cv2.calibrateCamera(
-        object_points, left_points, size, None, None, criteria=criteria
-    )
-    rms_right, K2, D2, _, _ = cv2.calibrateCamera(
-        object_points, right_points, size, None, None, criteria=criteria
-    )
+
+    # Buang pasangan dengan error reproyeksi besar, lalu kalibrasi ulang.
+    keep = list(range(len(object_points)))
+    while True:
+        objects = [object_points[i] for i in keep]
+        lefts = [left_points[i] for i in keep]
+        rights = [right_points[i] for i in keep]
+        rms_left, K1, D1, _, _ = cv2.calibrateCamera(
+            objects, lefts, size, None, None, criteria=criteria
+        )
+        rms_right, K2, D2, _, _ = cv2.calibrateCamera(
+            objects, rights, size, None, None, criteria=criteria
+        )
+        if max_reproj <= 0 or len(keep) <= min_pairs:
+            break
+        errors = []
+        for index, grid, pts_l, pts_r in zip(keep, objects, lefts, rights):
+            worst = 0.0
+            for K, D, pts in ((K1, D1, pts_l), (K2, D2, pts_r)):
+                projected, _ = cv2.projectPoints(
+                    grid, np.zeros(3), np.zeros(3), K, D
+                )
+                residual = np.linalg.norm(
+                    projected.reshape(-1, 2) - pts, axis=1
+                ).mean()
+                worst = max(worst, float(residual))
+            errors.append((worst, index))
+        worst_error, worst_index = max(errors)
+        if worst_error <= max_reproj:
+            break
+        skipped.append(
+            f"{pairs[worst_index][0].stem}: error reproyeksi {worst_error:.2f} px "
+            f"> {max_reproj} px"
+        )
+        print(f"[info] buang {pairs[worst_index][0].stem} (error {worst_error:.2f} px)")
+        keep.remove(worst_index)
+
+    print(f"[info] {len(keep)} pasangan dipakai setelah penyaringan")
     print(f"[info] RMS intrinsik kiri : {rms_left:.3f} px")
     print(f"[info] RMS intrinsik kanan: {rms_right:.3f} px")
 
     rms_stereo, K1, D1, K2, D2, R, T, E, F = cv2.stereoCalibrate(
-        object_points,
-        left_points,
-        right_points,
+        objects,
+        lefts,
+        rights,
         K1,
         D1,
         K2,
@@ -240,7 +275,7 @@ def calibrate(
         R,
         T,
         flags=cv2.CALIB_ZERO_DISPARITY,
-        alpha=0,
+        alpha=alpha,
     )
 
     result = StereoResult(
@@ -263,7 +298,8 @@ def calibrate(
         rms_stereo=float(rms_stereo),
         epipolar_mean=0.0,
         epipolar_max=0.0,
-        used=len(object_points),
+        used=len(keep),
+        alpha=float(alpha),
         skipped=skipped,
         first_pair=first_pair,
     )
@@ -278,7 +314,14 @@ def calibrate(
 
 
 # ---------------------------------------------------------------------- tulis
-def write_yaml(path: Path, result: StereoResult, pattern, square_mm: float, name: str) -> None:
+def write_yaml(
+    path: Path,
+    result: StereoResult,
+    pattern,
+    square_mm: float,
+    name: str,
+    alpha: float = 1.0,
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fs = cv2.FileStorage(str(path), cv2.FILE_STORAGE_WRITE)
     if not fs.isOpened():
@@ -312,6 +355,8 @@ def write_yaml(path: Path, result: StereoResult, pattern, square_mm: float, name
         fs.write("square_mm", float(square_mm))
         fs.write("units", "m")  # koordinat objek & translasi ditulis dalam meter
         fs.write("nama", name)
+        fs.write("alpha", float(result.alpha))
+        fs.write("used_pairs", int(result.used))
     finally:
         fs.release()
 
@@ -372,6 +417,14 @@ def main() -> int:
     parser.add_argument("--name", default="kamera", help="nama kalibrasi (default: kamera)")
     parser.add_argument("--out", default="calib", help="folder YAML keluaran")
     parser.add_argument("--min-pairs", type=int, default=8)
+    parser.add_argument(
+        "--max-reproj", type=float, default=1.0,
+        help="buang pasangan dengan error reproyeksi di atas N px (0 = jangan buang)",
+    )
+    parser.add_argument(
+        "--alpha", type=float, default=1.0,
+        help="alpha stereoRectify: 1 = tampak penuh (ada tepi hitam), 0 = crop",
+    )
     parser.add_argument("--no-preview", action="store_true", help="jangan simpan pratinjau")
     args = parser.parse_args()
 
@@ -384,7 +437,14 @@ def main() -> int:
     pairs = pair_files(Path(args.left_dir), Path(args.right_dir))
     print(f"[info] {len(pairs)} pasangan gambar ditemukan\n")
 
-    result = calibrate(pairs, pattern, args.square_mm, args.min_pairs)
+    result = calibrate(
+        pairs,
+        pattern,
+        args.square_mm,
+        args.min_pairs,
+        alpha=args.alpha,
+        max_reproj=args.max_reproj,
+    )
 
     yaml_path = Path(args.out) / f"stereo_calibration_{name}.yaml"
     write_yaml(yaml_path, result, pattern, args.square_mm, name)
@@ -411,7 +471,10 @@ def main() -> int:
 
     print("\nLangkah berikutnya:")
     print(f"  python main.py --check --calib {name}")
-    print(f"  python main.py --calib {name} --left 0 --right 1")
+    print(f"  python tools/rectify_check.py --calib {name} --left data/left/pair_0001.png "
+          f"--right data/right/pair_0001.png")
+    print(f"  python tools/rekam_video.py --sbs 0 --out video/rekaman.mp4")
+    print(f"  python tools/ukur_video.py --calib {name} --sbs video/rekaman.mp4 --bg-seconds 3")
     return 0
 
 
