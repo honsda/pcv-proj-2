@@ -64,6 +64,7 @@ class StereoCalibration:
     P2: np.ndarray
     Q: np.ndarray
     image_size: tuple[int, int]
+    units_hint: str | None = None
     _maps_left: tuple[np.ndarray, np.ndarray] = field(init=False, repr=False)
     _maps_right: tuple[np.ndarray, np.ndarray] = field(init=False, repr=False)
     _valid_left: np.ndarray = field(init=False, repr=False)
@@ -110,7 +111,9 @@ class StereoCalibration:
 
     @property
     def units(self) -> str:
-        """Tebakan satuan translasi: mm / cm / m."""
+        """Satuan translasi: dari metadata YAML, atau tebakan dari baseline."""
+        if self.units_hint in ("m", "cm", "mm"):
+            return self.units_hint
         b = float(np.linalg.norm(self.T))
         if b >= 50.0:
             return "mm"
@@ -246,6 +249,8 @@ def load(source: str | Path) -> StereoCalibration:
             if node.empty():
                 raise CalibrationError(f"{path.name}: node '{key}' tidak ditemukan")
             data[key] = np.asarray(node.mat(), dtype=np.float64)
+        units_node = storage.getNode("units")
+        units_hint = None if units_node.empty() else units_node.string().strip().lower()
     finally:
         storage.release()
 
@@ -268,6 +273,7 @@ def load(source: str | Path) -> StereoCalibration:
         P2=data["P2"],
         Q=data["Q"],
         image_size=(int(size[0]), int(size[1])),
+        units_hint=units_hint,
     )
 
 

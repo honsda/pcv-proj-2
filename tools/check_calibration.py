@@ -23,7 +23,11 @@ def main() -> int:
 
     paths = [Path(args.calib)] if args.calib else available_calibrations()
     if not paths:
-        print("Tidak ada file kalibrasi di folder calib/")
+        print(
+            "Belum ada kalibrasi di folder calib/.\n"
+            "Jalankan tools/capture_pairs.py lalu tools/calibrate_stereo.py, "
+            "atau lihat README.md."
+        )
         return 1
 
     for path in paths:

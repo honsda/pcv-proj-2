@@ -1,13 +1,19 @@
 """PCV Project 2 - stereo depth camera.
 
+Mulai dari nol:
+    python tools/capture_pairs.py --left 0 --right 1 --out data
+    python tools/calibrate_stereo.py --left-dir data/left --right-dir data/right ^
+        --pattern 9 6 --square-mm 25 --name kamera
+    python main.py --check --calib kamera
+
 Contoh pemakaian:
     python main.py --list
     python main.py --check
-    python main.py                          # kamera 0 (kiri) + kamera 1 (kanan)
-    python main.py --sbs 0                  # satu kamera, kiri|kanan
-    python main.py --sbs video.mp4          # video stereo kiri|kanan
-    python main.py --left kiri.mp4 --right kanan.mp4
-    python main.py --sbs video.mp4 --no-gui --frames 120 --out hasil
+    python main.py --calib kamera           # kamera 0 (kiri) + kamera 1 (kanan)
+    python main.py --calib kamera --sbs 0   # satu kamera, kiri|kanan
+    python main.py --calib kamera --sbs video.mp4
+    python main.py --calib kamera --left kiri.mp4 --right kanan.mp4
+    python main.py --calib kamera --sbs video.mp4 --no-gui --frames 120 --out hasil
 """
 
 from __future__ import annotations
@@ -21,6 +27,7 @@ import cv2
 import numpy as np
 
 from stereo.calibration import (
+    CALIB_DIR,
     CalibrationError,
     StereoCalibration,
     available_calibrations,
@@ -53,7 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    parser.add_argument("--calib", help="nama kalibrasi (mis. abrar/yuke) atau path YAML")
+    parser.add_argument("--calib", help="nama kalibrasi hasil kalibrasi sendiri, atau path YAML")
     parser.add_argument("--left", help="kamera/berkas kiri (index, nama kamera, atau path)")
     parser.add_argument("--right", help="kamera/berkas kanan")
     parser.add_argument("--sbs", help="satu sumber berisi kiri|kanan (kamera atau video)")
@@ -128,8 +135,17 @@ def choose_calibration(name: str | None) -> StereoCalibration:
         return load(name)
     files = available_calibrations()
     if not files:
-        raise CalibrationError(f"Tidak ada file kalibrasi di {Path('calib').resolve()}")
-    return load(files[0])
+        raise CalibrationError(
+            f"Belum ada kalibrasi di {CALIB_DIR}.\n\n"
+            "Mulai dari nol:\n"
+            "  1) python tools/capture_pairs.py --left 0 --right 1 --out data\n"
+            "  2) python tools/calibrate_stereo.py --left-dir data/left "
+            "--right-dir data/right --pattern 9 6 --square-mm 25 --name kamera\n\n"
+            "Atau lihat panduan 'Kalibrasi dari nol' di README.md."
+        )
+    # Pakai kalibrasi terbaru jika pengguna tidak memilih nama.
+    newest = max(files, key=lambda path: path.stat().st_mtime)
+    return load(newest)
 
 
 # ------------------------------------------------------------------- utilitas
@@ -151,7 +167,7 @@ def print_inventory() -> None:
     print("Kalibrasi tersedia:")
     files = available_calibrations()
     if not files:
-        print("  (kosong - taruh file stereo_calibration_*.yaml di folder calib/)")
+        print("  (kosong - jalankan tools/calibrate_stereo.py dulu)")
     for path in files:
         print(f"  - {path.stem.removeprefix('stereo_calibration_')}  ({path.name})")
     print("\nKamera terdeteksi:")
@@ -397,7 +413,11 @@ def main(argv=None) -> int:
         else:
             targets = [load(path) for path in available_calibrations()]
         if not targets:
-            print("[error] tidak ada file kalibrasi")
+            print(
+                f"[error] belum ada kalibrasi di {CALIB_DIR}.\n"
+                "Jalankan tools/capture_pairs.py lalu tools/calibrate_stereo.py, "
+                "atau lihat README.md bagian 'Kalibrasi dari nol'."
+            )
             return 1
         print_calibration_checks(targets)
         return 0

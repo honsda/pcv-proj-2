@@ -7,4 +7,5 @@ env/
 .idea/
 .vscode/
 out/
+data/
 *.egg-info/

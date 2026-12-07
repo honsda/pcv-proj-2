@@ -1,13 +1,23 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 
-from stereo.calibration import CalibrationError, available_calibrations, load
+from stereo.calibration import CALIB_DIR, CalibrationError, available_calibrations, load
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "calib" / "examples"
 
 
-def test_both_calibrations_present():
-    names = [path.stem.removeprefix("stereo_calibration_") for path in available_calibrations()]
-    assert "abrar" in names
-    assert "yuke" in names
+def test_example_calibrations_present():
+    names = [path.stem for path in EXAMPLES.glob("stereo_calibration_*.yaml")]
+    assert "stereo_calibration_abrar" in names
+    assert "stereo_calibration_yuke" in names
+
+
+def test_examples_are_not_auto_selected():
+    # Kalibrasi contoh tidak boleh muncul di daftar aplikasi.
+    for path in available_calibrations():
+        assert path.parent == CALIB_DIR
 
 
 def test_matrix_shapes(calib):

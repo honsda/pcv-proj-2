@@ -1,7 +1,10 @@
-"""Buat pasangan citra stereo sintetis (tanpa kamera) untuk demo/uji.
+"""Buat pasangan citra stereo sintetis (tanpa kamera) untuk uji cepat.
+
+Alat ini memakai kalibrasi contoh di ``calib/examples/``. Untuk pengukuran
+sungguhan, tetap kalibrasi kamera sendiri dengan ``tools/calibrate_stereo.py``.
 
 Contoh:
-    python tools/make_demo_images.py --calib abrar --out samples
+    python tools/make_demo_images.py --out out/demo
 """
 
 from __future__ import annotations
@@ -20,8 +23,12 @@ from stereo.synth import demo_pair  # noqa: E402
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--calib", default="abrar", help="nama kalibrasi atau path YAML")
-    parser.add_argument("--out", default="samples", help="folder keluaran")
+    parser.add_argument(
+        "--calib",
+        default=str(Path(__file__).resolve().parents[1] / "calib" / "examples" / "stereo_calibration_abrar.yaml"),
+        help="path YAML (default: kalibrasi contoh untuk uji)",
+    )
+    parser.add_argument("--out", default="out/demo", help="folder keluaran")
     parser.add_argument("--seed", type=int, default=1)
     args = parser.parse_args()
 
@@ -38,7 +45,7 @@ def main() -> int:
     print(f"Kiri      : {left_path}")
     print(f"Kanan     : {right_path}")
     print("\nJalankan:")
-    print(f"  python main.py --calib {calib.name} --left {left_path} --right {right_path}")
+    print(f'  python main.py --calib "{calib.path}" --left {left_path} --right {right_path}')
     return 0
 
 

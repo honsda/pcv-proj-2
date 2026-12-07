@@ -13,10 +13,13 @@ from stereo.calibration import load  # noqa: E402
 from stereo.depth import DepthConfig, StereoDepth  # noqa: E402
 from stereo.synth import make_layer, render_scene  # noqa: E402
 
+EXAMPLES = ROOT / "calib" / "examples"
+
 
 @pytest.fixture(scope="session", params=["abrar", "yuke"])
 def calib(request):
-    return load(request.param)
+    # File di calib/examples hanya untuk pengujian, tidak dipakai aplikasi.
+    return load(EXAMPLES / f"stereo_calibration_{request.param}.yaml")
 
 
 @pytest.fixture(scope="session")

@@ -20,7 +20,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from stereo.calibration import load  # noqa: E402
+from stereo.calibration import available_calibrations, load  # noqa: E402
 from stereo.sources import SplitSource, Stream  # noqa: E402
 
 
@@ -52,7 +52,7 @@ def grab_pair(args):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--calib", default="abrar")
+    parser.add_argument("--calib", help="nama kalibrasi atau path YAML (default: terbaru)")
     parser.add_argument("--left")
     parser.add_argument("--right")
     parser.add_argument("--sbs", help="video/gambar kiri|kanan")
@@ -61,7 +61,15 @@ def main() -> int:
     parser.add_argument("--out", default="out/rectify_check.png")
     args = parser.parse_args()
 
-    calib = load(args.calib)
+    if args.calib:
+        calib = load(args.calib)
+    else:
+        files = available_calibrations()
+        if not files:
+            raise SystemExit(
+                "Belum ada kalibrasi di calib/. Jalankan tools/calibrate_stereo.py dulu."
+            )
+        calib = load(max(files, key=lambda path: path.stat().st_mtime))
     left_raw, right_raw = grab_pair(args)
     left, right = calib.rectify_pair(left_raw, right_raw)
     gray_l = cv2.cvtColor(left, cv2.COLOR_BGR2GRAY)
