@@ -89,7 +89,7 @@ pip install -r requirements-dev.txt      # pytest, untuk uji otomatis
 Dijalankan dan diuji pada **Windows 11 64-bit + Python 3.13.0 + OpenCV 5.1.0
 + NumPy 2.1.3**. Program tidak memakai API yang dihapus di OpenCV 5, jadi
 `opencv-python>=4.8` tetap sah; versi **4.10.0** juga sudah diuji dan seluruh
-73 tes lulus.
+76 tes lulus.
 
 **Mengapa OpenCV 5.1 (bukan 4.10).** Pada uji adegan sintetis yang sama
 (Ryzen 7 6800H, 640x480, SGBM 128 disparitas), jalur pengukuran memberi:
@@ -472,7 +472,7 @@ Diisi dari `python main.py --check --calib kamera` (**hasil kalibrasi sendiri**)
 | `δ` / `delta_px` (koreksi jarak) | _(isi)_ px |
 | Komputer | ASUS ROG Strix G513RC — Ryzen 7 6800H, RAM 24 GB, RTX 3050, Windows 11 64-bit |
 | Versi program | Python 3.13.0, OpenCV 5.1.0, NumPy 2.1.3 |
-| Uji versi alternatif | OpenCV 4.10.0 — 73 tes lulus, SGBM 173 ms/frame (5.1: 150 ms) |
+| Uji versi alternatif | OpenCV 4.10.0 — 76 tes lulus, SGBM 173 ms/frame (5.1: 150 ms) |
 
 ### 12.2 Bukti rektifikasi
 
@@ -589,7 +589,10 @@ tests/                      pytest (73 tes)
    distorsi tiap kamera dari sudut chessboard.
 2. **Kalibrasi stereo** — `cv2.stereoCalibrate` mencari rotasi `R` dan
    translasi `T`; `|T|` adalah baseline. Pasangan dengan galat reproyeksi besar
-   dibuang otomatis (`--max-reproj`).
+   dibuang otomatis (`--max-reproj`). Urutan sudut chessboard dinormalkan
+   (baris ke kanan, kolom ke bawah) karena `findChessboardCornersSB` bisa
+   mengembalikan urutan terbalik 180° pada salah satu kamera saja — kalau
+   dibiarkan, `stereoCalibrate` tetap selesai tetapi baseline-nya salah.
 3. **Rektifikasi** — `cv2.stereoRectify` (`alpha=1`) menghasilkan `R1, R2, P1,
    P2, Q`; `cv2.initUndistortRectifyMap` memetakan citra mentah ke citra
    sejajar, sehingga titik yang sama berada pada baris yang sama.
@@ -677,10 +680,13 @@ dashboard.png  data.npz  cloud.ply  measurements.csv  info.json
 python -m pytest -q
 ```
 
-73 tes, tanpa kamera dan tanpa video asli: memakai adegan sintetis
+76 tes, tanpa kamera dan tanpa video asli: memakai adegan sintetis
 (`stereo/synth.py`) dan kalibrasi di `calib/examples/` (khusus pytest, tidak
 pernah dipakai aplikasi). Yang diperiksa antara lain:
 
+- kalibrasi ujung-ke-ujung pada chessboard sintetis: baseline rig contoh
+  kembali dalam 3% dan urutan sudut kiri/kanan konsisten
+  (`tests/test_calibrate_synth.py`);
 - `Z = f B / d` dan konsistensi `Q`, `P1`, `P2`;
 - baris epipolar sejajar setelah rektifikasi (fitur ORB);
 - regresi koreksi jarak mengembalikan `B'` dan `δ` yang diketahui;

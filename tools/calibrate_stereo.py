@@ -90,6 +90,24 @@ def pair_files(left_dir: Path, right_dir: Path) -> list[tuple[Path, Path]]:
 
 
 # -------------------------------------------------------------------- deteksi
+def canonical_order(corners: np.ndarray, pattern: tuple[int, int]) -> np.ndarray:
+    """Samakan urutan sudut antar citra kiri/kanan.
+
+    ``findChessboardCornersSB`` mengembalikan urutan yang bisa terbalik 180
+    derajat tergantung citra, sedangkan ``findChessboardCorners`` selalu
+    memulai dari sudut kiri-atas. Urutan yang berbeda antar kamera membuat
+    ``stereoCalibrate`` gagal (RMS besar, baseline salah), jadi urutan
+    dinormalkan: baris harus mengarah ke kanan dan kolom ke bawah.
+    """
+    cols, rows = pattern
+    grid = corners.reshape(rows, cols, 2)
+    arah_baris = grid[0, -1] - grid[0, 0]
+    arah_kolom = grid[-1, 0] - grid[0, 0]
+    if arah_baris[0] < 0 or arah_kolom[1] < 0:
+        return corners[::-1].copy()
+    return corners
+
+
 def find_corners(gray: np.ndarray, pattern: tuple[int, int], use_sb: bool = True):
     flags_sb = 0
     if hasattr(cv2, "CALIB_CB_EXHAUSTIVE"):
@@ -100,7 +118,8 @@ def find_corners(gray: np.ndarray, pattern: tuple[int, int], use_sb: bool = True
     if use_sb and hasattr(cv2, "findChessboardCornersSB"):
         found, corners = cv2.findChessboardCornersSB(gray, pattern, flags_sb)
         if found:
-            return corners.reshape(-1, 2).astype(np.float32), "SB"
+            corners = corners.reshape(-1, 2).astype(np.float32)
+            return canonical_order(corners, pattern), "SB"
 
     criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.001)
     found, corners = cv2.findChessboardCorners(
@@ -111,7 +130,8 @@ def find_corners(gray: np.ndarray, pattern: tuple[int, int], use_sb: bool = True
     if not found:
         return None, None
     corners = cv2.cornerSubPix(gray, corners, (11, 11), (-1, -1), criteria)
-    return corners.reshape(-1, 2).astype(np.float32), "klasik"
+    corners = corners.reshape(-1, 2).astype(np.float32)
+    return canonical_order(corners, pattern), "klasik"
 
 
 def draw_detection(left: np.ndarray, right: np.ndarray, pattern, corners_l, corners_r):
@@ -218,21 +238,26 @@ def calibrate(
         objects = [object_points[i] for i in keep]
         lefts = [left_points[i] for i in keep]
         rights = [right_points[i] for i in keep]
-        rms_left, K1, D1, _, _ = cv2.calibrateCamera(
+        rms_left, K1, D1, rvecs_l, tvecs_l = cv2.calibrateCamera(
             objects, lefts, size, None, None, criteria=criteria
         )
-        rms_right, K2, D2, _, _ = cv2.calibrateCamera(
+        rms_right, K2, D2, rvecs_r, tvecs_r = cv2.calibrateCamera(
             objects, rights, size, None, None, criteria=criteria
         )
         if max_reproj <= 0 or len(keep) <= min_pairs:
             break
+        # Error per pasangan: proyeksikan grid dengan pose (rvec, tvec) hasil
+        # kalibrasi kamera masing-masing, lalu bandingkan dengan sudut terdeteksi.
         errors = []
-        for index, grid, pts_l, pts_r in zip(keep, objects, lefts, rights):
+        for index, grid, pts_l, pts_r, rv_l, tv_l, rv_r, tv_r in zip(
+            keep, objects, lefts, rights, rvecs_l, tvecs_l, rvecs_r, tvecs_r
+        ):
             worst = 0.0
-            for K, D, pts in ((K1, D1, pts_l), (K2, D2, pts_r)):
-                projected, _ = cv2.projectPoints(
-                    grid, np.zeros(3), np.zeros(3), K, D
-                )
+            for K, D, pts, rvec, tvec in (
+                (K1, D1, pts_l, rv_l, tv_l),
+                (K2, D2, pts_r, rv_r, tv_r),
+            ):
+                projected, _ = cv2.projectPoints(grid, rvec, tvec, K, D)
                 residual = np.linalg.norm(
                     projected.reshape(-1, 2) - pts, axis=1
                 ).mean()
@@ -304,7 +329,7 @@ def calibrate(
         first_pair=first_pair,
     )
     mean_dy, max_dy, median_dy = epipolar_residual(
-        np.vstack(left_points), np.vstack(right_points), result
+        np.vstack(lefts), np.vstack(rights), result
     )
     result.epipolar_mean = mean_dy
     result.epipolar_max = max_dy
