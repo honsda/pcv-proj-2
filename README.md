@@ -13,9 +13,9 @@ manual (meteran), supaya galat program bisa dibuktikan, bukan hanya diklaim.
 
 | Item | Keterangan |
 |---|---|
-| Nama / NIM | _(isi)_ |
-| Kelas | _(isi)_ |
-| Dosen | _(isi)_ |
+| Nama / NIM | Muhammad Abdullah / 5024241002 |
+| Dosen | Ir. Arta Kusuma Hernanda, S.T., M.T. |
+| Mata kuliah | Pengolahan Citra dan Visi Komputer (PCV) |
 | Repo | <https://github.com/honsda/pcv-proj-2> |
 | Video demo | _(isi link/berkas: `docs/video_demo.mp4`)_ |
 
@@ -44,16 +44,36 @@ manual (meteran), supaya galat program bisa dibuktikan, bukan hanya diklaim.
 
 ## 2. Alat dan bahan
 
-- **Kamera stereo**: dua webcam kaku pada satu batang (baseline tidak berubah),
-  atau satu kamera stereo yang keluarannya kiri|kanan dalam satu frame.
-  Contoh yang dipakai di repo ini: dua EMEET SmartCam C960, 640x480, baseline
-  sekitar 10 cm.
-- **Chessboard datar** untuk kalibrasi. Default program: **9 x 6 sudut dalam**
-  (berarti 10 x 7 kotak), sisi kotak **25 mm**. Ukur ulang kotak Anda sendiri
-  dan pakai angka itu di `--square-mm`.
-- **Meteran** untuk ground truth (tinggi badan, dimensi objek, jarak).
-- Ruangan dengan cahaya rata, latar polos (untuk background subtraction),
-  dan objek berwarna jelas (untuk threshold HSV).
+**Peralatan yang dipakai**
+
+| Bagian | Spesifikasi |
+|---|---|
+| Kamera | 2 x webcam **EMEET SmartCam C960 4K**, dipasang pada **dual mount + tripod** (jarak lensa 10 cm, kaku) |
+| Resolusi perekaman | 640 x 480 (sesuai resolusi kalibrasi) |
+| Baseline | **10 cm** (diukur meteran antar pusat lensa, dipakai sebagai pembanding hasil kalibrasi) |
+| Chessboard | **9 x 7 kotak = 8 x 6 sudut dalam**, sisi kotak **2,5 cm (25 mm)** |
+| Komputer | **ASUS ROG Strix G513RC** — AMD Ryzen 7 6800H (8 core / 16 thread), RAM 24 GB, NVIDIA GeForce RTX 3050 Laptop GPU, Windows 11 64-bit |
+| Lingkungan program | Python **3.13.0**, **OpenCV 4.10.0**, **NumPy 2.1.3** |
+| Subjek | **Abdullah**, tinggi badan **169-171 cm** (dipakai 170 cm sebagai ground truth) |
+| Objek | **kardus 22 x 21 x 12 cm** |
+| Alat ukur manual | meteran (ground truth tinggi badan, dimensi kardus, jarak kamera) |
+
+Catatan teknis:
+
+- Kedua webcam harus **kaku** di dual mount; baseline yang bergeser setelah
+  kalibrasi membatalkan seluruh hasil.
+- Dua webcam USB berbagi bandwidth pada satu bus; kalau frame drop, turunkan
+  FPS (`--fps 15`) atau resolusi, dan hubungkan kedua kamera ke port USB
+  berbeda (hindari hub pasif).
+- Matikan autofocus/auto-exposure lewat app bawaan kamera (mis. EMEET Center)
+  sebelum kalibrasi, karena intrinsik bisa berubah di tengah rekaman.
+- CPU (Ryzen 7 6800H) dipakai untuk SGBM; GPU tidak diperlukan — program
+  murni CPU dengan OpenCV.
+- Chessboard yang dipakai adalah 8 x 6 **sudut dalam**, jadi perintah memakai
+  `--pattern 8 6` (default program sudah disetel ke angka ini). Sisi kotak
+  2,5 cm = `--square-mm 25`.
+- Ruangan dengan cahaya rata, latar polos (untuk background subtraction), dan
+  objek berwarna jelas (kardus cokelat terang sudah memadai untuk HSV).
 
 ---
 
@@ -62,9 +82,22 @@ manual (meteran), supaya galat program bisa dibuktikan, bukan hanya diklaim.
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt          # numpy, opencv-python
+pip install -r requirements.txt          # numpy>=1.24, opencv-python>=4.8
 pip install -r requirements-dev.txt      # pytest, untuk uji otomatis
 ```
+
+Dijalankan dan diuji pada **Windows 11 64-bit + Python 3.13.0 + OpenCV 4.10.0
++ NumPy 2.1.3**. Versi lain yang masih 4.8+ juga aman (program tidak memakai
+API yang dihapus di OpenCV 5).
+
+- **Izin kamera (Windows 11)**: *Settings > Privacy & security > Camera* →
+  aktifkan "Camera access" dan "Let desktop apps access your camera".
+- `pygrabber` (Windows) dipakai opsional untuk menampilkan **nama** kamera di
+  `python main.py --list`; tanpa itu kamera tetap bisa dipakai lewat index
+  (`--left 0 --right 1`).
+- Perintah di README ini memakai `python` dan garis miring `/` (jalan di
+  Windows maupun macOS/Linux). Di macOS/Linux ganti aktivasi venv menjadi
+  `source .venv/bin/activate` dan `python` menjadi `python3`.
 
 ---
 
@@ -96,14 +129,14 @@ pip install -r requirements-dev.txt      # pytest, untuk uji otomatis
 - Kamera dipasang kaku; setelah kalibrasi **jangan digeser**.
 - Matikan autofocus dan auto-exposure agar intrinsik tidak berubah.
 - `--pattern` adalah jumlah **sudut dalam** (titik pertemuan kotak), bukan
-  jumlah kotak: chessboard 10 x 7 kotak → `--pattern 9 6`.
+  jumlah kotak: chessboard 9 x 7 kotak → `--pattern 8 6` (default program).
 
 ### 5.1 Ambil 20-40 pasangan gambar
 
-```powershell
-python tools\capture_pairs.py --left 0 --right 1 --pattern 9 6 --out data
-# satu kamera stereo:
-python tools\capture_pairs.py --sbs 0 --pattern 9 6 --out data
+```bash
+python tools/capture_pairs.py --left 0 --right 1 --pattern 8 6 --out data
+# satu kamera stereo (kiri|kanan dalam satu frame):
+python tools/capture_pairs.py --sbs 0 --pattern 8 6 --out data
 ```
 
 Gerakkan papan ke berbagai posisi, jarak, dan kemiringan sampai seluruh bidang
@@ -113,9 +146,9 @@ citra terwakili (terutama pojok). Tekan `spasi` saat papan terdeteksi di
 
 ### 5.2 Jalankan kalibrasi
 
-```powershell
-python tools\calibrate_stereo.py --left-dir data/left --right-dir data/right ^
-    --pattern 9 6 --square-mm 25 --name kamera --alpha 1 --max-reproj 1.0
+```bash
+python tools/calibrate_stereo.py --left-dir data/left --right-dir data/right \
+    --pattern 8 6 --square-mm 25 --name kamera --alpha 1 --max-reproj 1.0
 ```
 
 | Opsi | Arti |
@@ -131,7 +164,7 @@ rektifikasi). Perhatikan baris `baseline` dan `f`; baseline harus masuk akal
 
 ### 5.3 Cek parameter
 
-```powershell
+```bash
 python main.py --check --calib kamera
 ```
 
@@ -158,11 +191,11 @@ Jika ada `[FAIL]`, ulangi kalibrasi. Jangan memakai hasil yang gagal.
 
 ### 5.4 Buktikan rektifikasi
 
-```powershell
-python tools\rectify_check.py --calib kamera --left data/left/pair_0001.png ^
+```bash
+python tools/rectify_check.py --calib kamera --left data/left/pair_0001.png \
     --right data/right/pair_0001.png
 # atau dari video:
-python tools\rectify_check.py --calib kamera --sbs video/rekaman.mp4 --frame 30
+python tools/rectify_check.py --calib kamera --sbs video/rekaman.mp4 --frame 30
 ```
 
 Yang diharapkan:
@@ -195,8 +228,8 @@ Z   = f · B' / (d + δ)
 
 ### 6.1 Ambil sampel
 
-```powershell
-python tools\kalibrasi_jarak.py --calib kamera --sbs 0 --jarak 100,150,200,250
+```bash
+python tools/kalibrasi_jarak.py --calib kamera --sbs 0 --jarak 100,150,200,250
 ```
 
 Untuk setiap jarak: taruh papan/objek datar tegak lurus kamera pada jarak itu
@@ -204,8 +237,8 @@ Untuk setiap jarak: taruh papan/objek datar tegak lurus kamera pada jarak itu
 
 Alternatif tanpa GUI: isi CSV `jarak_cm,disparity_px` lalu
 
-```powershell
-python tools\kalibrasi_jarak.py --calib kamera --csv data/jarak.csv
+```bash
+python tools/kalibrasi_jarak.py --calib kamera --csv data/jarak.csv
 ```
 
 ### 6.2 Keluaran
@@ -236,15 +269,15 @@ ditampilkan di `main.py --check`.
 
 Satu video berisi **kiri|kanan** (side by side), supaya cukup satu berkas.
 
-```powershell
+```bash
 # mulai merekam manual (tombol r), keluar dengan q
-python tools\rekam_video.py --sbs 0 --out video/rekaman.mp4
+python tools/rekam_video.py --sbs 0 --out video/rekaman.mp4
 
 # otomatis merekam 90 detik
-python tools\rekam_video.py --sbs 0 --auto --duration 90 --out video/rekaman.mp4
+python tools/rekam_video.py --sbs 0 --auto --duration 90 --out video/rekaman.mp4
 
 # dua kamera terpisah
-python tools\rekam_video.py --left 0 --right 1 --out video/rekaman.mp4
+python tools/rekam_video.py --left 0 --right 1 --out video/rekaman.mp4
 ```
 
 **Susunan adegan yang harus direkam** (penting, karena dipakai sebagai segmen
@@ -266,8 +299,8 @@ angka meteran pada `ground_truth.json`.
 Threshold HSV dipakai untuk memisahkan objek. Ambil rentangnya dari frame
 video yang sudah direkam:
 
-```powershell
-python tools\pilih_warna.py --sbs video/rekaman.mp4 --frame 600
+```bash
+python tools/pilih_warna.py --sbs video/rekaman.mp4 --frame 600
 ```
 
 - **Klik** objek → rentang HSV otomatis terisi di sekitar warna itu.
@@ -280,10 +313,10 @@ Berkas ini otomatis dipakai `tools/ukur_video.py` dan `main.py --ukur`.
 
 ## 9. Ukur subjek dan objek
 
-```powershell
-python tools\ukur_video.py --calib kamera --sbs video/rekaman.mp4 ^
-    --bg-seconds 3 --warna calib/warna_objek.json ^
-    --segmen "berdiri:8.3-23.5,depan:31.9-35.1,samping:35.5-37.6" ^
+```bash
+python tools/ukur_video.py --calib kamera --sbs video/rekaman.mp4 \
+    --bg-seconds 3 --warna calib/warna_objek.json \
+    --segmen "berdiri:8.3-23.5,depan:31.9-35.1,samping:35.5-37.6" \
     --out hasil
 ```
 
@@ -296,7 +329,7 @@ python tools\ukur_video.py --calib kamera --sbs video/rekaman.mp4 ^
 | `--stride N` | Proses setiap N frame (mempercepat; latar tetap dipelajari pada semua frame). |
 | `--no-video` | Jangan tulis video hasil (mempercepat). |
 
-Keluaran:
+Contoh keluaran (angka Anda akan berbeda):
 
 ```
 === HASIL ===
@@ -330,41 +363,45 @@ angka cm mewakili seluruh area, bukan satu piksel.
 
 ## 10. Evaluasi terhadap pengukuran manual
 
-Isi `ground_truth.json` dengan angka meteran Anda:
+`ground_truth.json` di repo ini sudah terisi dengan angka ukur manual
+(tinggi subjek 170 cm, kardus 22 x 21 x 12 cm):
 
 ```json
 {
-  "subjek": { "nama": "…", "tinggi_cm": 171 },
-  "objek":  { "nama": "kardus", "panjang_cm": 22, "pendek_cm": 21, "tebal_cm": 12 },
+  "subjek": { "nama": "Abdullah", "tinggi_cm": 170.0 },
+  "objek":  { "nama": "kardus", "panjang_cm": 22.0, "pendek_cm": 21.0, "tebal_cm": 12.0 },
   "pembanding": [
-    { "nama": "Tinggi subjek",           "asli_cm": 171, "segmen": "berdiri", "ukuran": "tinggi_cm" },
-    { "nama": "Objek - panjang (depan)", "asli_cm": 22,  "segmen": "depan",   "ukuran": "objek_panjang_cm" },
-    { "nama": "Objek - pendek (depan)",  "asli_cm": 21,  "segmen": "depan",   "ukuran": "objek_pendek_cm" },
-    { "nama": "Objek - tebal (samping)", "asli_cm": 12,  "segmen": "samping", "ukuran": "objek_pendek_cm" }
+    { "nama": "Tinggi subjek",           "asli_cm": 170.0, "segmen": "berdiri", "ukuran": "tinggi_cm" },
+    { "nama": "Objek - panjang (depan)", "asli_cm": 22.0,  "segmen": "depan",   "ukuran": "objek_panjang_cm" },
+    { "nama": "Objek - pendek (depan)",  "asli_cm": 21.0,  "segmen": "depan",   "ukuran": "objek_pendek_cm" },
+    { "nama": "Objek - tebal (samping)", "asli_cm": 12.0,  "segmen": "samping", "ukuran": "objek_pendek_cm" }
   ]
 }
 ```
 
+Sesuaikan `segmen` bila pembagian waktu video Anda berbeda.
+
 lalu:
 
-```powershell
-python tools\evaluasi.py --ringkasan hasil/rekaman_ringkasan.json
+```bash
+python tools/evaluasi.py --ringkasan hasil/rekaman_ringkasan.json
 ```
 
 ```
 besaran                               asli   program    galat  galat %
 ----------------------------------------------------------------------
-Tinggi subjek                        171.0     168.4     -2.6     -1.5
-Objek - panjang (depan)               22.0      21.9     -0.1     -0.5
-Objek - pendek (depan)                21.0      20.6     -0.4     -1.9
-Objek - tebal (samping)               12.0      11.8     -0.2     -1.7
+Tinggi subjek                        170.0     168.4     -1.6     -0.9
+Objek - panjang (muka depan)          22.0      21.9     -0.1     -0.5
+Objek - pendek (muka depan)           21.0      20.6     -0.4     -1.9
+Objek - tebal (muka samping)          12.0      11.8     -0.2     -1.7
 
-MAE  : 0.83 cm
-MAPE : 1.40%
+MAE  : 0.57 cm
+MAPE : 1.24%
 ```
 
-Laporan Markdown otomatis ditulis ke `hasil/evaluasi.md` (siap ditempel ke
-bagian 12.4). `ukuran` yang bisa dipakai: `tinggi_cm`, `objek_panjang_cm`,
+(tabel di atas contoh dengan ringkasan buatan; angka Anda diisi dari hasil
+ukur sebenarnya). Laporan Markdown otomatis ditulis ke `hasil/evaluasi.md`
+(siap ditempel ke bagian 12.4). `ukuran` yang bisa dipakai: `tinggi_cm`, `objek_panjang_cm`,
 `objek_pendek_cm`.
 
 ---
@@ -373,7 +410,7 @@ bagian 12.4). `ukuran` yang bisa dipakai: `tinggi_cm`, `objek_panjang_cm`,
 
 Pengukuran juga bisa dilakukan *live* di GUI:
 
-```powershell
+```bash
 python main.py --calib kamera --sbs 0 --ukur --bg-seconds 3 --warna calib/warna_objek.json
 ```
 
@@ -407,15 +444,19 @@ Diisi dari `python main.py --check --calib kamera` (**hasil kalibrasi sendiri**)
 
 | Parameter | Nilai |
 |---|---|
-| Chessboard (sudut dalam) | _(isi, mis. 9 x 6)_ |
-| Sisi kotak | _(isi, mis. 25 mm)_ |
+| Kamera / baseline fisik | 2 x EMEET SmartCam C960 4K, dual mount + tripod, 10 cm |
+| Resolusi | 640 x 480 |
+| Chessboard (sudut dalam) | 8 x 6 (papan 9 x 7 kotak) |
+| Sisi kotak | 25 mm |
 | Jumlah pasangan dipakai / diambil | _(isi, mis. 28 / 34)_ |
 | RMS reproyeksi | _(isi)_ px |
-| Baseline `B` | _(isi)_ cm |
+| Baseline `B` (hasil kalibrasi) | _(isi)_ cm — seharusnya dekat 10 cm |
 | `f` kiri / `f` rektifikasi | _(isi)_ px |
 | `alpha` stereoRectify | 1 (tampak penuh) |
 | `B'` (koreksi jarak) | _(isi)_ cm |
 | `δ` / `delta_px` (koreksi jarak) | _(isi)_ px |
+| Komputer | ASUS ROG Strix G513RC — Ryzen 7 6800H, RAM 24 GB, RTX 3050, Windows 11 64-bit |
+| Versi program | Python 3.13.0, OpenCV 4.10.0, NumPy 2.1.3 |
 
 ### 12.2 Bukti rektifikasi
 
@@ -474,6 +515,8 @@ Poin yang wajib dibahas (isi dengan angka Anda sendiri):
 
 ### 12.6 Video
 
+- Adegan: latar kosong (0-3 s) → Abdullah berdiri memegang kardus 22 x 21 x 12 cm
+  (3-25 s) → kardus diputar untuk muka samping/tebal (25-30 s).
 - Video pengukuran: _(isi, mis. `docs/rekaman.mp4` atau tautan Google Drive)_
 - Video hasil anotasi: `hasil/rekaman_hasil.mp4` (kiri: citra + kotak ukur,
   kanan: peta kedalaman)
@@ -614,7 +657,7 @@ dashboard.png  data.npz  cloud.ply  measurements.csv  info.json
 
 ## 17. Uji otomatis
 
-```powershell
+```bash
 python -m pytest -q
 ```
 
@@ -645,6 +688,11 @@ pernah dipakai aplikasi). Yang diperiksa antara lain:
 | Ukuran objek berubah-ubah | Objek mengkilap / latar sewarna; pakai objek berwarna solid dan latar polos. |
 | Dua kamera tidak bisa dibuka bersama | Turunkan resolusi/`--fps`, pakai MJPG, atau satu kamera stereo dengan `--sbs`. |
 | Permukaan polos tidak ada kedalaman | SGBM butuh tekstur; tambahkan pola/cahaya tidak langsung. |
+| `Camera not opened` / gambar hitam di Windows | Izin kamera belum aktif: *Settings > Privacy & security > Camera* → "Camera access" + "Let desktop apps access your camera", lalu jalankan ulang terminal. |
+| Kamera 0 terbuka, kamera 1 gagal | Dua webcam identik bisa bertukar index. Cek `python main.py --list`, coba `--left 1 --right 0`, atau cabut-pasang salah satu kamera lalu jalankan ulang. |
+| Frame drop saat dua kamera aktif | Bandwidth USB berbagi; pakai `--fps 15`, resolusi 640x480, hubungkan ke port USB berbeda (hindari hub pasif), atau rekam `--sbs` bila memakai kamera stereo tunggal. |
+| Webcam EMEET tidak muncul di `--list` | Driver/EMEET Center belum terpasang, atau kamera sedang dipakai aplikasi lain (Teams/Zoom/OBS). Tutup aplikasi tersebut. |
+| Angka `double free` / crash saat keluar | Bug driver webcam; proses sudah selesai, hasil tetap tersimpan. |
 
 ---
 

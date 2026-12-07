@@ -90,8 +90,8 @@ def main() -> int:
     parser.add_argument("--right", help="kamera kanan (index atau nama)")
     parser.add_argument("--sbs", help="satu kamera/video berisi kiri|kanan")
     parser.add_argument("--layout", choices=("h", "v"), default="h")
-    parser.add_argument("--pattern", nargs=2, type=int, default=(9, 6), metavar=("COLS", "ROWS"),
-                        help="jumlah sudut DALAM chessboard (default: 9 6)")
+    parser.add_argument("--pattern", nargs=2, type=int, default=(8, 6), metavar=("COLS", "ROWS"),
+                        help="jumlah sudut DALAM chessboard (default: 8 6 = papan 9x7 kotak)")
     parser.add_argument("--out", default="data", help="folder keluaran (default: data)")
     parser.add_argument("--prefix", default="pair", help="awalan nama file (default: pair)")
     parser.add_argument("--width", type=int, default=640)

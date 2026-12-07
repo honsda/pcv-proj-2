@@ -407,8 +407,8 @@ def main() -> int:
     parser.add_argument("--left-dir", required=True, help="folder gambar kamera kiri")
     parser.add_argument("--right-dir", required=True, help="folder gambar kamera kanan")
     parser.add_argument(
-        "--pattern", nargs=2, type=int, default=(9, 6), metavar=("COLS", "ROWS"),
-        help="jumlah sudut DALAM chessboard (default: 9 6)",
+        "--pattern", nargs=2, type=int, default=(8, 6), metavar=("COLS", "ROWS"),
+        help="jumlah sudut DALAM chessboard (default: 8 6 = papan 9x7 kotak)",
     )
     parser.add_argument(
         "--square-mm", type=float, default=25.0,
