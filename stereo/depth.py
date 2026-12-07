@@ -15,8 +15,9 @@ class DepthConfig:
     """Pengaturan algoritma stereo matching."""
 
     algo: str = "sgbm"              # "sgbm" (lebih akurat) atau "bm" (lebih cepat)
-    num_disparities: int = 128      # kelipatan 16; makin besar makin dekat jarak minimum
+    num_disparities: int = 0        # 0 = otomatis dari min_distance_cm (kelipatan 16)
     min_disparity: int = 0
+    min_distance_cm: float = 100.0  # jarak terdekat yang mau diukur (menentukan rentang)
     block_size: int = 5
     uniqueness: int = 10
     speckle_window: int = 100
@@ -68,9 +69,25 @@ class StereoDepth:
             setattr(self.config, key, value)
         self._build_matcher()
 
+    def _auto_disparities(self) -> int:
+        """Rentang disparity dari jarak terdekat yang ingin diukur.
+
+        Disparitas terbesar terjadi pada benda terdekat. Rentang dibuat sedikit
+        lebih lebar (10%) supaya benda tepat di batas masih terukur, lalu
+        dibulatkan ke kelipatan 16 sesuai syarat SGBM/BM.
+        """
+        calib = self.calibration
+        z_min = max(float(self.config.min_distance_cm), 1.0) / 100.0 / calib.to_meters
+        d_max = calib.focal * calib.baseline_effective / z_min + calib.range_delta
+        num = int(np.ceil(max(d_max, 16.0) * 1.1 / 16.0) * 16)
+        return int(np.clip(num, 16, 256))
+
     def _build_matcher(self) -> None:
         cfg = self.config
         width = self.calibration.width
+
+        if cfg.num_disparities <= 0:
+            cfg.num_disparities = self._auto_disparities()
 
         # SGBM/BM mensyaratkan numDisparities kelipatan 16 dan <= lebar citra.
         cfg.num_disparities = max(16, min(int(cfg.num_disparities), width // 16 * 16))
@@ -99,7 +116,9 @@ class StereoDepth:
                 speckleWindowSize=cfg.speckle_window,
                 speckleRange=cfg.speckle_range,
                 preFilterCap=63,
-                mode=cv2.STEREO_SGBM_MODE_SGBM,
+                mode=getattr(
+                    cv2, "STEREO_SGBM_MODE_SGBM_3WAY", cv2.STEREO_SGBM_MODE_SGBM
+                ),
             )
         self._matcher = matcher
 

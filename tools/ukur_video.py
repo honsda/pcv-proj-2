@@ -153,7 +153,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-video", action="store_true", help="jangan tulis video hasil")
     parser.add_argument("--frames", type=int, default=0, help="batas jumlah frame (0 = semua)")
     parser.add_argument("--algo", choices=("sgbm", "bm"), default="sgbm")
-    parser.add_argument("--num-disparities", type=int, default=128)
+    parser.add_argument("--num-disparities", type=int, default=0,
+                        help="kelipatan 16; 0 = otomatis dari --min-jarak")
+    parser.add_argument("--min-jarak", type=float, default=100.0,
+                        help="jarak terdekat yang diukur, cm (default 100)")
     parser.add_argument("--block-size", type=int, default=5)
     parser.add_argument("--no-median", action="store_true")
     args = parser.parse_args(argv)
@@ -170,6 +173,7 @@ def main(argv: list[str] | None = None) -> int:
             algo=args.algo,
             num_disparities=args.num_disparities,
             block_size=args.block_size,
+            min_distance_cm=args.min_jarak,
             median_filter=not args.no_median,
         ),
     )

@@ -67,3 +67,13 @@ def test_checks_pass(calib):
 def test_unknown_calibration_message():
     with pytest.raises(CalibrationError):
         load("tidak-ada")
+
+
+def test_checks_melaporkan_kesehatan_rektifikasi(calib):
+    """--check harus menyebut area valid & rasio fokus setelah rektifikasi."""
+    results = calib.check()
+    assert "area valid rektifikasi ≥ 70%" in results
+    assert "fx rektifikasi / fx mentah" in results
+    for label in ("area valid rektifikasi ≥ 70%", "fx rektifikasi / fx mentah"):
+        ok, detail = results[label]
+        assert ok, f"{label}: {detail}"

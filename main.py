@@ -76,6 +76,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--width", type=int, default=640, help="lebar minta ke kamera")
     parser.add_argument("--height", type=int, default=480, help="tinggi minta ke kamera")
     parser.add_argument("--fps", type=int, default=30, help="fps kamera / timestamp CSV")
+    parser.add_argument("--fokus", type=int, default=None,
+                        help="nilai fokus kamera manual (autofokus selalu dimatikan)")
     parser.add_argument("--frames", type=int, default=0, help="batas frame (0 = semua)")
     parser.add_argument("--loop", action="store_true", help="ulang video saat habis")
     parser.add_argument("--probe", nargs=2, type=int, metavar=("U", "V"),
@@ -95,7 +97,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     group = parser.add_argument_group("stereo matching")
     group.add_argument("--algo", choices=("sgbm", "bm"), default="sgbm")
-    group.add_argument("--num-disparities", type=int, default=128)
+    group.add_argument("--num-disparities", type=int, default=0,
+                       help="kelipatan 16; 0 = otomatis dari --min-jarak (default 0)")
+    group.add_argument("--min-jarak", type=float, default=100.0,
+                       help="jarak terdekat yang diukur, cm (menentukan rentang disparity)")
     group.add_argument("--min-disparity", type=int, default=0)
     group.add_argument("--block-size", type=int, default=5)
     group.add_argument("--no-median", action="store_true", help="matikan filter median")
@@ -115,6 +120,7 @@ def make_stream(args, spec, loop=None) -> Stream:
         height=args.height,
         fps=args.fps,
         loop=args.loop if loop is None else loop,
+        focus=getattr(args, "fokus", None),
     )
 
 
@@ -495,6 +501,7 @@ def main(argv=None) -> int:
                 num_disparities=args.num_disparities,
                 min_disparity=args.min_disparity,
                 block_size=args.block_size,
+                min_distance_cm=args.min_jarak,
                 median_filter=not args.no_median,
             ),
         )

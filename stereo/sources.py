@@ -59,7 +59,9 @@ def resolve_camera_index(spec: int | str) -> int:
     raise SourceError(f"Kamera '{spec}' tidak ditemukan.\n{camera_hint()}")
 
 
-def open_camera(spec: int | str, width: int, height: int, fps: int = 30) -> cv2.VideoCapture:
+def open_camera(
+    spec: int | str, width: int, height: int, fps: int = 30, focus: int | None = None
+) -> cv2.VideoCapture:
     """Buka kamera dengan MJPG 640x480 (dua kamera USB biasanya butuh MJPG)."""
     index = resolve_camera_index(spec)
     backends = [cv2.CAP_DSHOW, cv2.CAP_ANY] if os.name == "nt" else [cv2.CAP_ANY]
@@ -80,13 +82,31 @@ def open_camera(spec: int | str, width: int, height: int, fps: int = 30) -> cv2.
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
     cap.set(cv2.CAP_PROP_FPS, fps)
     cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+
+    # Autofokus harus mati: kalau fokus berubah setelah kalibrasi, matriks K
+    # tidak berlaku lagi dan disparitas jadi kacau (mayoritas piksel hitam).
+    if not cap.set(cv2.CAP_PROP_AUTOFOCUS, 0):
+        print(
+            f"[info] autofokus kamera {index} tidak bisa dimatikan lewat OpenCV; "
+            "matikan manual bila disparitas tidak stabil"
+        )
+    if focus is not None and not cap.set(cv2.CAP_PROP_FOCUS, int(focus)):
+        print(f"[info] kamera {index} menolak nilai fokus {focus}")
     return cap
 
 
 class Stream:
     """Satu aliran citra: kamera, file video (bisa di-loop), atau satu gambar."""
 
-    def __init__(self, spec, width: int = 640, height: int = 480, fps: int = 30, loop: bool = True):
+    def __init__(
+        self,
+        spec,
+        width: int = 640,
+        height: int = 480,
+        fps: int = 30,
+        loop: bool = True,
+        focus: int | None = None,
+    ):
         self.spec = spec
         self.loop = loop
         self._image: np.ndarray | None = None
@@ -104,7 +124,7 @@ class Stream:
                 raise SourceError(f"Video tidak bisa dibuka: {spec}")
             self.kind = "video"
         else:
-            self._cap = open_camera(spec, width, height, fps)
+            self._cap = open_camera(spec, width, height, fps, focus)
             self.kind = f"kamera {spec}"
 
     @property

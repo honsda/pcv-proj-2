@@ -39,17 +39,19 @@ MAX_PREVIEW_W = 1280
 
 
 def open_source(args):
+    focus = getattr(args, "fokus", None)
     if args.sbs is not None:
         spec = int(args.sbs) if str(args.sbs).isdigit() else args.sbs
         return SplitSource(
-            Stream(spec, args.width, args.height, args.fps, loop=False), args.layout
+            Stream(spec, args.width, args.height, args.fps, loop=False, focus=focus),
+            args.layout,
         )
     if args.left is not None and args.right is not None:
         left = int(args.left) if str(args.left).isdigit() else args.left
         right = int(args.right) if str(args.right).isdigit() else args.right
         return PairSource(
-            Stream(left, args.width, args.height, args.fps, loop=False),
-            Stream(right, args.width, args.height, args.fps, loop=False),
+            Stream(left, args.width, args.height, args.fps, loop=False, focus=focus),
+            Stream(right, args.width, args.height, args.fps, loop=False, focus=focus),
         )
     raise SystemExit(
         "Gunakan --sbs 0 untuk kamera stereo tunggal, "
@@ -85,6 +87,8 @@ def main() -> int:
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--height", type=int, default=480)
     parser.add_argument("--fps", type=int, default=30)
+    parser.add_argument("--fokus", type=int, default=None,
+                        help="nilai fokus manual (autofokus selalu dimatikan)")
     parser.add_argument("--duration", type=float, default=0.0, help="berhenti otomatis setelah N detik")
     parser.add_argument("--auto", action="store_true", help="langsung merekam")
     parser.add_argument("--no-gui", action="store_true", help="rekam tanpa jendela (butuh --duration)")

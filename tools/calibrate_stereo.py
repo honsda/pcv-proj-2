@@ -55,6 +55,8 @@ class StereoResult:
     epipolar_max: float
     used: int
     alpha: float = 1.0
+    fix_k3: bool = True
+    valid_area: float = 1.0
     skipped: list[str] = field(default_factory=list)
     first_pair: tuple[Path, Path] | None = None
 
@@ -179,6 +181,7 @@ def calibrate(
     min_pairs: int = 8,
     alpha: float = 1.0,
     max_reproj: float = 1.0,
+    fix_k3: bool = True,
 ) -> StereoResult:
     cols, rows = pattern
     # Simpan koordinat dalam meter agar satuan YAML tidak ambigu.
@@ -231,6 +234,10 @@ def calibrate(
     print(f"\n[info] {len(object_points)} pasangan dipakai, resolusi {width}x{height}")
 
     criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 100, 1e-6)
+    # k3 dibiarkan bebas bisa overfit (k3 ~ 1) dan membuat stereoRectify
+    # memperkecil citra drastis -> mayoritas frame jadi hitam dan disparity
+    # kosong. Seperti repo pembanding, k3 dipatok 0 secara default.
+    mono_flags = cv2.CALIB_FIX_K3 if fix_k3 else 0
 
     # Buang pasangan dengan error reproyeksi besar, lalu kalibrasi ulang.
     keep = list(range(len(object_points)))
@@ -239,10 +246,10 @@ def calibrate(
         lefts = [left_points[i] for i in keep]
         rights = [right_points[i] for i in keep]
         rms_left, K1, D1, rvecs_l, tvecs_l = cv2.calibrateCamera(
-            objects, lefts, size, None, None, criteria=criteria
+            objects, lefts, size, None, None, criteria=criteria, flags=mono_flags
         )
         rms_right, K2, D2, rvecs_r, tvecs_r = cv2.calibrateCamera(
-            objects, rights, size, None, None, criteria=criteria
+            objects, rights, size, None, None, criteria=criteria, flags=mono_flags
         )
         if max_reproj <= 0 or len(keep) <= min_pairs:
             break
@@ -303,6 +310,21 @@ def calibrate(
         alpha=alpha,
     )
 
+    # Berapa persen citra rektifikasi yang benar-benar berisi piksel asli.
+    # Nilai kecil = stereoRectify memperkecil citra (distorsi overfit) sehingga
+    # bingkai hitam mendominasi dan disparity nyaris kosong.
+    ones = np.ones((size[1], size[0]), np.uint8)
+    ok_l = ok_r = None
+    for which, K, D, Rr, P in ((0, K1, D1, R1, P1), (1, K2, D2, R2, P2)):
+        maps = cv2.initUndistortRectifyMap(K, D, Rr, P[:, :3], size, cv2.CV_32FC1)
+        ok = cv2.remap(ones, *maps, cv2.INTER_NEAREST, borderValue=0) > 0
+        if which == 0:
+            ok_l = ok
+        else:
+            ok_r = ok
+    valid_area = float((ok_l & ok_r).mean())
+    print(f"[info] area valid rektifikasi: {valid_area * 100:.1f}% piksel")
+
     result = StereoResult(
         K1=np.asarray(K1, np.float64),
         D1=np.asarray(D1, np.float64).reshape(1, -1),
@@ -325,6 +347,8 @@ def calibrate(
         epipolar_max=0.0,
         used=len(keep),
         alpha=float(alpha),
+        fix_k3=fix_k3,
+        valid_area=valid_area,
         skipped=skipped,
         first_pair=first_pair,
     )
@@ -381,6 +405,8 @@ def write_yaml(
         fs.write("units", "m")  # koordinat objek & translasi ditulis dalam meter
         fs.write("nama", name)
         fs.write("alpha", float(result.alpha))
+        fs.write("fix_k3", 1 if result.fix_k3 else 0)
+        fs.write("valid_area", float(result.valid_area))
         fs.write("used_pairs", int(result.used))
     finally:
         fs.release()
@@ -450,6 +476,10 @@ def main() -> int:
         "--alpha", type=float, default=1.0,
         help="alpha stereoRectify: 1 = tampak penuh (ada tepi hitam), 0 = crop",
     )
+    parser.add_argument(
+        "--fix-k3", action=argparse.BooleanOptionalAction, default=True,
+        help="patok k3 = 0 saat kalibrasi intrinsik (default: aktif; --no-fix-k3 untuk membandingkan)",
+    )
     parser.add_argument("--no-preview", action="store_true", help="jangan simpan pratinjau")
     args = parser.parse_args()
 
@@ -469,6 +499,7 @@ def main() -> int:
         args.min_pairs,
         alpha=args.alpha,
         max_reproj=args.max_reproj,
+        fix_k3=args.fix_k3,
     )
 
     yaml_path = Path(args.out) / f"stereo_calibration_{name}.yaml"
@@ -483,12 +514,19 @@ def main() -> int:
     baseline_m = float(np.linalg.norm(result.T))
     print(
         f"[hasil] baseline {baseline_m * 100:.2f} cm, "
-        f"f kiri {result.K1[0, 0]:.1f} px, f rektifikasi {result.P1[0, 0]:.1f} px"
+        f"f kiri {result.K1[0, 0]:.1f} px, f rektifikasi {result.P1[0, 0]:.1f} px "
+        f"(rasio {result.P1[0, 0] / result.K1[0, 0]:.2f})"
     )
 
     if result.rms_stereo > 1.0:
         print("[peringatan] RMS stereo > 1 px. Sebaiknya ulangi ambil gambar "
               "(lebih variatif, lebih tajam, chessboard rata).")
+    if result.valid_area < 0.7:
+        print(
+            f"[peringatan] area valid rektifikasi hanya {result.valid_area * 100:.1f}%. "
+            "Disparitas akan hampir kosong; ambil ulang gambar kalibrasi dengan "
+            "kemiringan papan lebih bervariasi (\u00b130-40\u00b0) dan sudut frame terisi."
+        )
     if result.skipped:
         print(f"[info] {len(result.skipped)} pasangan dilewati:")
         for item in result.skipped[:10]:

@@ -97,6 +97,8 @@ def main() -> int:
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--height", type=int, default=480)
     parser.add_argument("--fps", type=int, default=30)
+    parser.add_argument("--fokus", type=int, default=None,
+                        help="nilai fokus manual (autofokus selalu dimatikan)")
     parser.add_argument("--frames", type=int, default=0, help="berhenti setelah N frame (0 = terus)")
     parser.add_argument("--no-check", action="store_true",
                         help="izinkan simpan walau chessboard tidak terdeteksi")
@@ -111,15 +113,16 @@ def main() -> int:
         )
 
     try:
+        focus = args.fokus
         if args.sbs:
             source = SplitSource(
-                Stream(args.sbs, args.width, args.height, args.fps, loop=False),
+                Stream(args.sbs, args.width, args.height, args.fps, loop=False, focus=focus),
                 args.layout,
             )
         else:
             source = PairSource(
-                Stream(args.left, args.width, args.height, args.fps, loop=False),
-                Stream(args.right, args.width, args.height, args.fps, loop=False),
+                Stream(args.left, args.width, args.height, args.fps, loop=False, focus=focus),
+                Stream(args.right, args.width, args.height, args.fps, loop=False, focus=focus),
             )
     except SourceError as exc:
         raise SystemExit(str(exc)) from exc

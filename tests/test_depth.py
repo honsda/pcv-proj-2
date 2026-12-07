@@ -104,3 +104,21 @@ def test_artifacts_and_ply(pipeline, tmp_path):
     assert header.startswith("ply\nformat binary_little_endian")
     count = int(header.split("element vertex ")[1].split("\n")[0])
     assert count > 1000
+
+
+def test_num_disparities_otomatis_dari_jarak_minimum(calib):
+    """numDisparities 0 = hitung sendiri dari jarak terdekat yang diukur."""
+    near = StereoDepth(calib, DepthConfig(num_disparities=0, min_distance_cm=50.0))
+    far = StereoDepth(calib, DepthConfig(num_disparities=0, min_distance_cm=200.0))
+
+    for engine in (near, far):
+        num = engine.config.num_disparities
+        assert num % 16 == 0
+        assert 16 <= num <= 256
+
+    # Semakin dekat jarak minimum, semakin lebar rentang disparity.
+    assert near.config.num_disparities > far.config.num_disparities
+
+    # Nilai eksplisit tetap dihormati (tidak ditimpa mode otomatis).
+    fixed = StereoDepth(calib, DepthConfig(num_disparities=64))
+    assert fixed.config.num_disparities == 64

@@ -186,6 +186,19 @@ class StereoCalibration:
 
         add("ukuran citra", self.width > 0 and self.height > 0, f"{self.width}x{self.height}")
         add("baseline", self.baseline > 0, f"{self.baseline:.4f} ({self.units})")
+
+        # Kesehatan rektifikasi: kalau distorsi overfit, stereoRectify memperkecil
+        # citra sehingga sebagian besar frame jadi bingkai hitam dan disparity
+        # hampir kosong. Rasio P1/fx mentah yang jauh di bawah 1 adalah tandanya.
+        area = float(self.valid_mask.mean()) if self.valid_mask.size else 0.0
+        add("area valid rektifikasi ≥ 70%", area >= 0.7, f"{area * 100:.1f}% piksel")
+        fx_mentah = float(self.mtx_left[0, 0])
+        rasio = self.focal / fx_mentah if fx_mentah else 0.0
+        add(
+            "fx rektifikasi / fx mentah",
+            0.7 <= rasio <= 1.5,
+            f"{self.focal:.1f} / {fx_mentah:.1f} = {rasio:.2f}",
+        )
         if self.has_range_correction:
             ratio = self.baseline_effective / self.baseline if self.baseline else 0.0
             add(
