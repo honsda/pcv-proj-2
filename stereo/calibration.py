@@ -18,6 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 CALIB_DIR = ROOT / "calib"
 UNIT_TO_M = {"mm": 0.001, "cm": 0.01, "m": 1.0}
 
+# Batas bawah luas citra rektifikasi yang masih dianggap sehat. Di bawah ini
+# bingkai hitam mendominasi dan disparity hampir kosong.
+MIN_VALID_AREA = 0.6
+
 MATRIX_KEYS = (
     "mtx_left",
     "dist_left",
@@ -35,6 +39,57 @@ MATRIX_KEYS = (
 
 class CalibrationError(RuntimeError):
     """Parameter kalibrasi tidak ditemukan / tidak valid."""
+
+
+def content_mask(maps, size) -> np.ndarray:
+    """Piksel rektifikasi yang benar-benar mengambil isi citra asli.
+
+    Tepi 2 piksel dan bingkai hasil erosi dibuang karena di situ remap masih
+    menyeret piksel luar (disparity-nya ngawur). Sama seperti repo pembanding.
+    """
+    w, h = size
+    ones = np.ones((h, w), np.uint8)
+    mask = cv2.remap(ones, *maps, cv2.INTER_NEAREST, borderValue=0)
+    mask = cv2.erode(mask, np.ones((5, 5), np.uint8))
+    mask[:2, :] = 0
+    mask[-2:, :] = 0
+    mask[:, :2] = 0
+    mask[:, -2:] = 0
+    return mask > 0
+
+
+def select_alpha(
+    K1,
+    D1,
+    K2,
+    D2,
+    size,
+    R,
+    T,
+    min_area: float = MIN_VALID_AREA,
+    step: float = 0.05,
+):
+    """Alpha terbesar yang rektifikasinya masih wajar.
+
+    ``stereoRectify`` bisa menghasilkan fokus negatif (citra tercermin) atau
+    menyusut ekstrem kalau baseline antar kamera miring. Fungsi ini menurunkan
+    alpha bertahap sampai fokus positif dan area isinya cukup.
+    """
+    flags = cv2.CALIB_ZERO_DISPARITY
+    steps = int(round(1.0 / step))
+    for index in range(steps, -1, -1):
+        alpha = index * step
+        R1, R2, P1, P2, Q, _, _ = cv2.stereoRectify(
+            K1, D1, K2, D2, size, R, T, flags=flags, alpha=float(alpha)
+        )
+        if P1[0, 0] <= 0:
+            continue
+        maps_l = cv2.initUndistortRectifyMap(K1, D1, R1, P1[:, :3], size, cv2.CV_32FC1)
+        maps_r = cv2.initUndistortRectifyMap(K2, D2, R2, P2[:, :3], size, cv2.CV_32FC1)
+        area = float((content_mask(maps_l, size) & content_mask(maps_r, size)).mean())
+        if area >= min_area:
+            return float(alpha), (R1, R2, P1, P2, Q)
+    return None, None
 
 
 def available_calibrations() -> list[Path]:
@@ -76,27 +131,55 @@ class StereoCalibration:
     _maps_right: tuple[np.ndarray, np.ndarray] = field(init=False, repr=False)
     _valid_left: np.ndarray = field(init=False, repr=False)
     _valid_right: np.ndarray = field(init=False, repr=False)
+    # Hasil pemilihan alpha saat rektifikasi dinilai terlalu sempit / rusak.
+    alpha_effective: float | None = field(default=None, init=False)
+    rectify_warning: str | None = field(default=None, init=False)
 
     def __post_init__(self) -> None:
         w, h = self.image_size
         if w <= 0 or h <= 0:
             raise CalibrationError(f"{self.path.name}: image_size tidak valid ({w}x{h})")
 
+        self._build_maps()
+
+        # Seperti repo pembanding: rektifikasi yang menyusut drastis (atau bahkan
+        # menghasilkan fokus negatif) membuat mayoritas frame jadi bingkai hitam
+        # dan disparity nyaris kosong. Kalau terdeteksi, alpha dipilih ulang.
+        area = self.valid_area
+        if self.focal <= 0 or area < MIN_VALID_AREA:
+            fokus_lama = self.focal
+            alpha, rect = select_alpha(
+                self.mtx_left,
+                self.dist_left,
+                self.mtx_right,
+                self.dist_right,
+                self.image_size,
+                self.R,
+                self.T,
+            )
+            if rect is not None:
+                R1, R2, P1, P2, Q = rect
+                self.R1, self.R2 = R1, R2
+                self.P1, self.P2, self.Q = P1, P2, Q
+                self.alpha_effective = alpha
+                self.rectify_warning = (
+                    f"rektifikasi dihitung ulang dengan alpha {alpha:.2f} "
+                    f"(semula fokus {fokus_lama:.1f} px / area {area * 100:.1f}%); "
+                    "kalibrasi ulang disarankan"
+                )
+                self._build_maps()
+
+    def _build_maps(self) -> None:
+        """Hitung peta rektifikasi & masker area yang benar-benar berisi citra."""
+        w, h = self.image_size
         self._maps_left = cv2.initUndistortRectifyMap(
             self.mtx_left, self.dist_left, self.R1, self.P1[:, :3], (w, h), cv2.CV_32FC1
         )
         self._maps_right = cv2.initUndistortRectifyMap(
             self.mtx_right, self.dist_right, self.R2, self.P2[:, :3], (w, h), cv2.CV_32FC1
         )
-
-        # Piksel yang peta rektifikasinya mengambil dari luar citra asli.
-        ones = np.ones((h, w), np.uint8)
-        self._valid_left = (
-            cv2.remap(ones, *self._maps_left, cv2.INTER_NEAREST, borderValue=0) > 0
-        )
-        self._valid_right = (
-            cv2.remap(ones, *self._maps_right, cv2.INTER_NEAREST, borderValue=0) > 0
-        )
+        self._valid_left = content_mask(self._maps_left, (w, h))
+        self._valid_right = content_mask(self._maps_right, (w, h))
 
     # ---------------------------------------------------------------- properti
     @property
@@ -151,6 +234,12 @@ class StereoCalibration:
         """Gabungan area valid kedua citra rektifikasi."""
         return self._valid_left & self._valid_right
 
+    @property
+    def valid_area(self) -> float:
+        """Bagian citra rektifikasi yang masih berisi citra asli (0..1)."""
+        mask = self.valid_mask
+        return float(mask.mean()) if mask.size else 0.0
+
     def distance_text(self, z: float) -> str:
         """Format jarak (nilai kedalaman memakai satuan kalibrasi)."""
         z_m = z * self.to_meters
@@ -162,9 +251,9 @@ class StereoCalibration:
     def rectify_pair(
         self, left: np.ndarray, right: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray]:
-        """Rektifikasi sepasang citra; ukuran otomatis disamakan ke kalibrasi."""
-        left = _fit(left, self.image_size)
-        right = _fit(right, self.image_size)
+        """Rektifikasi sepasang citra; ukuran disamakan ke kalibrasi."""
+        left = _fit(left, self.image_size, "kiri")
+        right = _fit(right, self.image_size, "kanan")
         return (
             cv2.remap(left, *self._maps_left, cv2.INTER_LINEAR),
             cv2.remap(right, *self._maps_right, cv2.INTER_LINEAR),
@@ -199,6 +288,12 @@ class StereoCalibration:
             0.7 <= rasio <= 1.5,
             f"{self.focal:.1f} / {fx_mentah:.1f} = {rasio:.2f}",
         )
+        if self.rectify_warning:
+            add(
+                "alpha rektifikasi otomatis",
+                bool(self.alpha_effective is not None and self.alpha_effective >= 0.5),
+                self.rectify_warning,
+            )
         if self.has_range_correction:
             ratio = self.baseline_effective / self.baseline if self.baseline else 0.0
             add(
@@ -265,14 +360,34 @@ class StereoCalibration:
         return rect[:, :2] / rect[:, 2:3]
 
 
-def _fit(image: np.ndarray, size: tuple[int, int]) -> np.ndarray:
-    """Samakan ukuran citra ke ukuran kalibrasi (tanpa mengubah rasio)."""
+def rectify_area(K1, D1, K2, D2, R1, R2, P1, P2, size) -> float:
+    """Bagian citra rektifikasi yang masih berisi citra asli (0..1)."""
+    maps_l = cv2.initUndistortRectifyMap(K1, D1, R1, P1[:, :3], size, cv2.CV_32FC1)
+    maps_r = cv2.initUndistortRectifyMap(K2, D2, R2, P2[:, :3], size, cv2.CV_32FC1)
+    return float((content_mask(maps_l, size) & content_mask(maps_r, size)).mean())
+
+
+def _fit(image: np.ndarray, size: tuple[int, int], sisi: str = "citra") -> np.ndarray:
+    """Samakan ukuran citra ke ukuran kalibrasi.
+
+    Resolusi boleh berbeda asal rasio aspeknya sama (mis. rekaman 1280x960 untuk
+    kalibrasi 640x480): penskalaan seragam tidak mengubah proyeksi. Rasio yang
+    berbeda berarti kamera mengabaikan permintaan resolusi -> rektifikasi pasti
+    ngawur, jadi lebih baik berhenti dengan pesan jelas.
+    """
     if image is None:
         raise CalibrationError("citra kosong")
     h, w = image.shape[:2]
     tw, th = size
     if (w, h) == (tw, th):
         return image
+    rasio_citra, rasio_kalib = w / h, tw / th
+    if abs(rasio_citra - rasio_kalib) > 0.01 * rasio_kalib:
+        raise CalibrationError(
+            f"citra {sisi} {w}x{h} (rasio {rasio_citra:.3f}) tidak sama dengan "
+            f"kalibrasi {tw}x{th} (rasio {rasio_kalib:.3f}). Kamera mengabaikan "
+            f"permintaan resolusi; rekam ulang dengan --width {tw} --height {th}."
+        )
     return cv2.resize(image, (tw, th), interpolation=cv2.INTER_AREA)
 
 

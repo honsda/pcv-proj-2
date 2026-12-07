@@ -29,6 +29,12 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from stereo.calibration import (  # noqa: E402  (setelah sys.path diatur)
+    MIN_VALID_AREA,
+    rectify_area,
+    select_alpha,
+)
+
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
 
 
@@ -309,21 +315,23 @@ def calibrate(
         flags=cv2.CALIB_ZERO_DISPARITY,
         alpha=alpha,
     )
+    alpha_used = float(alpha)
+    valid_area = rectify_area(K1, D1, K2, D2, R1, R2, P1, P2, size)
 
-    # Berapa persen citra rektifikasi yang benar-benar berisi piksel asli.
-    # Nilai kecil = stereoRectify memperkecil citra (distorsi overfit) sehingga
-    # bingkai hitam mendominasi dan disparity nyaris kosong.
-    ones = np.ones((size[1], size[0]), np.uint8)
-    ok_l = ok_r = None
-    for which, K, D, Rr, P in ((0, K1, D1, R1, P1), (1, K2, D2, R2, P2)):
-        maps = cv2.initUndistortRectifyMap(K, D, Rr, P[:, :3], size, cv2.CV_32FC1)
-        ok = cv2.remap(ones, *maps, cv2.INTER_NEAREST, borderValue=0) > 0
-        if which == 0:
-            ok_l = ok
-        else:
-            ok_r = ok
-    valid_area = float((ok_l & ok_r).mean())
-    print(f"[info] area valid rektifikasi: {valid_area * 100:.1f}% piksel")
+    # Baseline yang miring membuat stereoRectify memperkecil/mencerminkan citra
+    # (fokus negatif). Kalau begitu, alpha diturunkan otomatis.
+    if P1[0, 0] <= 0 or valid_area < MIN_VALID_AREA:
+        alpha_baru, rect = select_alpha(K1, D1, K2, D2, size, R, T)
+        if rect is not None:
+            print(
+                f"[info] alpha {alpha_used:.2f} menghasilkan fokus {P1[0, 0]:.1f} px "
+                f"dengan area {valid_area * 100:.1f}% -> pakai alpha {alpha_baru:.2f}"
+            )
+            R1, R2, P1, P2, Q = rect
+            alpha_used = alpha_baru
+            valid_area = rectify_area(K1, D1, K2, D2, R1, R2, P1, P2, size)
+
+    print(f"[info] area valid rektifikasi: {valid_area * 100:.1f}% piksel (alpha {alpha_used:.2f})")
 
     result = StereoResult(
         K1=np.asarray(K1, np.float64),
@@ -346,7 +354,7 @@ def calibrate(
         epipolar_mean=0.0,
         epipolar_max=0.0,
         used=len(keep),
-        alpha=float(alpha),
+        alpha=alpha_used,
         fix_k3=fix_k3,
         valid_area=valid_area,
         skipped=skipped,

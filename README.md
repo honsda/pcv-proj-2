@@ -89,7 +89,7 @@ pip install -r requirements-dev.txt      # pytest, untuk uji otomatis
 Dijalankan dan diuji pada **Windows 11 64-bit + Python 3.13.0 + OpenCV 5.1.0
 + NumPy 2.1.3**. Program tidak memakai API yang dihapus di OpenCV 5, jadi
 `opencv-python>=4.8` tetap sah; versi **4.10.0** juga sudah diuji dan seluruh
-76 tes lulus.
+85 tes lulus.
 
 **Mengapa OpenCV 5.1 (bukan 4.10).** Pada uji adegan sintetis yang sama
 (Ryzen 7 6800H, 640x480, SGBM 128 disparitas), jalur pengukuran memberi:
@@ -169,13 +169,20 @@ python tools/calibrate_stereo.py --left-dir data/left --right-dir data/right \
 | Opsi | Arti |
 |---|---|
 | `--square-mm` | panjang sisi satu kotak (mm). **Wajib benar**; salah di sini membuat baseline dan semua kedalaman salah. |
-| `--alpha` | `1` = citra rektifikasi tampak penuh (tidak ada tepi hitam yang memotong kepala/kaki). Default sekarang `1`. |
+| `--alpha` | `1` = citra rektifikasi tampak penuh (tidak ada tepi hitam yang memotong kepala/kaki). Default sekarang `1`. Bila nilai itu membuat rektifikasi rusak (fokus negatif / area isi < 60 %), alpha diturunkan otomatis dan dicatat di baris `[info] alpha`. |
+| `--fix-k3` / `--no-fix-k3` | Patok `k3 = 0` saat kalibrasi intrinsik (default **aktif**). Tanpa ini, `k3` bisa overfit (≈1) sehingga `stereoRectify` memperkecil citra 2–3× dan disparity nyaris kosong. |
 | `--max-reproj` | Pasangan gambar dengan galat reproyeksi di atas nilai ini (px) dibuang otomatis, selama jumlah pasangan masih ≥ `--min-pairs`. |
 | `--min-pairs` | Jumlah pasangan minimal yang dipertahankan. |
 
 Keluaran: `calib/stereo_calibration_kamera.yaml` (+ `out/kalibrasi/`, pratinjau
 rektifikasi). Perhatikan baris `baseline` dan `f`; baseline harus masuk akal
 (sesuai jarak fisik kedua lensa).
+
+Autofokus kamera dimatikan otomatis saat pengambilan gambar (fokus yang berubah
+membuat matriks `K` tidak berlaku lagi). Kalau fokus kedua kamera berbeda, `fx`
+kiri dan kanan bisa berbeda >2 %; `stereoCalibrate` lalu menerjemahkannya
+menjadi offset maju-mundur antar kamera sehingga rektifikasi miring. Cek `fx`
+kedua kamera di keluaran kalibrasi dan pastikan dudukan kamera sejajar.
 
 ### 5.3 Cek parameter
 
@@ -190,6 +197,8 @@ Contoh keluaran yang sehat:
     citra 640x480, baseline 0.1049 m, f 611.83 px, satuan kedalaman: m
     [OK]   ukuran citra: 640x480
     [OK]   baseline: 0.1049 (m)
+    [OK]   area valid rektifikasi ≥ 70%: 96.4% piksel
+    [OK]   fx rektifikasi / fx mentah: 611.8 / 604.2 = 1.01
     [OK]   det(R) = 1: 1.000000
     [OK]   R1 ortogonal: error 1.11e-16
     [OK]   R2 ortogonal: error 1.11e-16
@@ -472,7 +481,7 @@ Diisi dari `python main.py --check --calib kamera` (**hasil kalibrasi sendiri**)
 | `δ` / `delta_px` (koreksi jarak) | _(isi)_ px |
 | Komputer | ASUS ROG Strix G513RC — Ryzen 7 6800H, RAM 24 GB, RTX 3050, Windows 11 64-bit |
 | Versi program | Python 3.13.0, OpenCV 5.1.0, NumPy 2.1.3 |
-| Uji versi alternatif | OpenCV 4.10.0 — 76 tes lulus, SGBM 173 ms/frame (5.1: 150 ms) |
+| Uji versi alternatif | OpenCV 4.10.0 — seluruh tes lulus, SGBM 173 ms/frame (5.1: 150 ms) |
 
 ### 12.2 Bukti rektifikasi
 
@@ -641,7 +650,9 @@ tests/                      pytest (73 tes)
 | `--no-gui` | proses tanpa jendela, simpan CSV + snapshot |
 | `--out DIR` | folder hasil (default `out`) |
 | `--algo sgbm\|bm` | algoritma stereo matching |
-| `--num-disparities N` | rentang disparity (kelipatan 16, default 128) |
+| `--num-disparities N` | rentang disparity (kelipatan 16). Default `0` = dihitung otomatis dari `--min-jarak`. |
+| `--min-jarak CM` | jarak terdekat yang mau diukur (default 100 cm); menentukan lebar rentang disparity |
+| `--fokus N` | nilai fokus manual kamera (autofokus selalu dimatikan) |
 | `--block-size N` | ukuran blok matching (default 5) |
 | `--no-median` | matikan filter median |
 | `--list`, `--check` | daftar kalibrasi/kamera, validasi parameter |
@@ -680,7 +691,7 @@ dashboard.png  data.npz  cloud.ply  measurements.csv  info.json
 python -m pytest -q
 ```
 
-76 tes, tanpa kamera dan tanpa video asli: memakai adegan sintetis
+85 tes, tanpa kamera dan tanpa video asli: memakai adegan sintetis
 (`stereo/synth.py`) dan kalibrasi di `calib/examples/` (khusus pytest, tidak
 pernah dipakai aplikasi). Yang diperiksa antara lain:
 
@@ -688,6 +699,9 @@ pernah dipakai aplikasi). Yang diperiksa antara lain:
   kembali dalam 3% dan urutan sudut kiri/kanan konsisten
   (`tests/test_calibrate_synth.py`);
 - `Z = f B / d` dan konsistensi `Q`, `P1`, `P2`;
+- pengaman rektifikasi: alpha otomatis dipilih saat citra menyusut, dan citra
+  dengan rasio aspek berbeda ditolak dengan pesan jelas (`tests/test_calibration.py`);
+- `numDisparities` otomatis dari jarak terdekat (`tests/test_depth.py`);
 - baris epipolar sejajar setelah rektifikasi (fitur ORB);
 - regresi koreksi jarak mengembalikan `B'` dan `δ` yang diketahui;
 - tinggi subjek 1,20 m terbaca dalam 10% dan objek 24x18 cm dalam 12%;

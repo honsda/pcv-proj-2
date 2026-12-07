@@ -77,3 +77,70 @@ def test_checks_melaporkan_kesehatan_rektifikasi(calib):
     for label in ("area valid rektifikasi ≥ 70%", "fx rektifikasi / fx mentah"):
         ok, detail = results[label]
         assert ok, f"{label}: {detail}"
+
+
+def test_select_alpha_memberi_rektifikasi_wajar(calib):
+    """Alpha yang dipilih harus menghasilkan fokus positif & area isi cukup."""
+    from stereo.calibration import MIN_VALID_AREA, rectify_area, select_alpha
+
+    alpha, rect = select_alpha(
+        calib.mtx_left, calib.dist_left, calib.mtx_right, calib.dist_right,
+        calib.image_size, calib.R, calib.T,
+    )
+    assert rect is not None and alpha is not None
+    R1, R2, P1, P2, _Q = rect
+    assert P1[0, 0] > 0
+    area = rectify_area(
+        calib.mtx_left, calib.dist_left, calib.mtx_right, calib.dist_right,
+        R1, R2, P1, P2, calib.image_size,
+    )
+    assert area >= MIN_VALID_AREA
+
+
+def test_load_memperbaiki_rektifikasi_yang_menyusut(tmp_path):
+    """YAML dengan P1 menyusut ekstrem harus diperbaiki otomatis saat dimuat."""
+    import cv2
+
+    source = EXAMPLES / "stereo_calibration_abrar.yaml"
+    target = tmp_path / "stereo_calibration_uji.yaml"
+    fs = cv2.FileStorage(str(source), cv2.FILE_STORAGE_READ)
+    data = {key: fs.getNode(key).mat() for key in
+            ("mtx_left", "dist_left", "mtx_right", "dist_right", "R", "T",
+             "R1", "R2", "P1", "P2", "Q")}
+    size = fs.getNode("image_size").mat()
+    fs.release()
+
+    # Tiru rektifikasi yang menyusut 5x (bingkai hitam mendominasi).
+    P1, P2 = data["P1"].copy(), data["P2"].copy()
+    for P in (P1, P2):
+        P[0, 0] *= 0.2
+        P[1, 1] *= 0.2
+        P[0, 2] -= 250.0
+    data["P1"], data["P2"] = P1, P2
+
+    out = cv2.FileStorage(str(target), cv2.FILE_STORAGE_WRITE)
+    for key, value in data.items():
+        out.write(key, value)
+    out.write("image_size", size)
+    out.write("units", "m")
+    out.release()
+
+    calib = load(target)
+    assert calib.rectify_warning is not None
+    assert calib.alpha_effective is not None
+    assert calib.focal > 0
+    assert calib.valid_area > 0.5
+    assert "alpha rektifikasi otomatis" in calib.check()
+
+
+def test_rasio_aspek_berbeda_ditolak(calib):
+    """Kamera yang mengabaikan resolusi harus berhenti dengan pesan jelas."""
+    w, h = calib.image_size
+    timpang = np.zeros((720, 1280, 3), np.uint8)  # 16:9, kalibrasi 4:3
+    with pytest.raises(CalibrationError):
+        calib.rectify_pair(timpang, timpang)
+
+    # Penskalaan seragam (rasio sama) tetap boleh: 1280x960 -> 640x480.
+    besar = np.zeros((h * 2, w * 2, 3), np.uint8)
+    kiri, kanan = calib.rectify_pair(besar, besar)
+    assert kiri.shape == kanan.shape == (h, w, 3)
