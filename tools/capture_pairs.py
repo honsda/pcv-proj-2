@@ -35,6 +35,20 @@ from stereo.sources import PairSource, SourceError, SplitSource, Stream  # noqa:
 
 WINDOW = "Capture chessboard - stereo"
 
+# Papan yang terlalu kecil di frame membuat fokus & distorsi tidak terikat (fx
+# bisa meleset 30-50%), sehingga baseline hasil kalibrasi jadi miring. Ukuran
+# papan diukur sebagai lebar sudut terluar dibanding lebar frame.
+MIN_COVERAGE = 0.20
+GOOD_COVERAGE = 0.35
+
+
+def coverage(corners, pattern: tuple[int, int], width: int) -> float:
+    """Lebar papan (piksel) / lebar frame."""
+    cols, rows = pattern
+    grid = np.asarray(corners, np.float32).reshape(rows, cols, 2)
+    span = np.linalg.norm(grid[0, -1] - grid[0, 0])
+    return float(span / max(width, 1))
+
 
 def detect(gray: np.ndarray, pattern: tuple[int, int]):
     if hasattr(cv2, "findChessboardCornersSB"):
@@ -155,20 +169,36 @@ def main() -> int:
             corners_r = detect(cv2.cvtColor(right, cv2.COLOR_BGR2GRAY), pattern)
             both = corners_l is not None and corners_r is not None
 
+            cover_l = coverage(corners_l, pattern, left.shape[1]) if corners_l is not None else 0.0
+            cover_r = coverage(corners_r, pattern, right.shape[1]) if corners_r is not None else 0.0
+            cover = min(cover_l, cover_r)
+            too_small = both and cover < MIN_COVERAGE
+
             view_l = left.copy()
             view_r = right.copy()
             for view, corners in ((view_l, corners_l), (view_r, corners_r)):
                 if corners is not None:
                     cv2.drawChessboardCorners(view, pattern, corners, True)
 
-            status = "OK - siap simpan" if both else "chessboard belum terdeteksi di kedua kamera"
-            color = (80, 220, 130) if both else (80, 80, 230)
+            if not both:
+                status = "chessboard belum terdeteksi di kedua kamera"
+                color = (80, 80, 230)
+            elif too_small:
+                status = f"papan {cover * 100:.0f}% frame - TERLALU KECIL, dekatkan"
+                color = (60, 170, 250)
+            elif cover < GOOD_COVERAGE:
+                status = f"OK - papan {cover * 100:.0f}% frame, siap simpan"
+                color = (80, 220, 130)
+            else:
+                status = f"OK - papan {cover * 100:.0f}% frame (bagus)"
+                color = (80, 220, 130)
             view_l = add_label(view_l, f"KIRI  |  {status}", color)
             view_r = add_label(view_r, f"KANAN |  {status}", color)
             canvas = np.hstack([view_l, view_r])
             cv2.putText(
                 canvas,
-                f"tersimpan: {saved}   frame: {frame_index}   s=simpan  q=keluar",
+                f"tersimpan: {saved}   frame: {frame_index}   "
+                f"papan {cover * 100:.0f}% (min {MIN_COVERAGE * 100:.0f}%)   s=simpan  q=keluar",
                 (10, canvas.shape[0] - 12),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.55,
@@ -184,6 +214,13 @@ def main() -> int:
             if key in (ord("s"), ord(" ")):
                 if not both and not args.no_check:
                     print("[info] belum disimpan: chessboard harus terdeteksi di kiri & kanan")
+                    continue
+                if too_small and not args.no_check:
+                    print(
+                        f"[info] belum disimpan: papan hanya {cover * 100:.0f}% lebar frame "
+                        f"(minimal {MIN_COVERAGE * 100:.0f}%). Dekatkan papan / pakai kotak "
+                        "yang lebih besar, kalau tidak fx & baseline tidak akan stabil."
+                    )
                     continue
                 stem = f"{args.prefix}_{index:04d}"
                 cv2.imwrite(str(left_dir / f"{stem}.png"), left)

@@ -58,3 +58,26 @@ def test_write_yaml_roundtrip(tmp_path):
     assert loaded.mtx_left.shape == (3, 3)
     assert loaded.P1.shape == (3, 4)
     assert loaded.Q.shape == (4, 4)
+
+
+def test_cakupan_papan_dihitung_dari_lebar_sudut():
+    """Cakupan papan = lebar sudut terluar / lebar frame (penjaga ambil gambar)."""
+    import numpy as np
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    from capture_pairs import GOOD_COVERAGE, MIN_COVERAGE, coverage
+
+    cols, rows = 8, 6
+    grid = np.zeros((rows, cols, 1, 2), np.float32)
+    for r in range(rows):
+        for c in range(cols):
+            grid[r, c, 0] = (100 + c * 40, 100 + r * 40)  # 7 * 40 = 280 px lebar
+    assert abs(coverage(grid, (cols, rows), 640) - 280 / 640) < 1e-6
+
+    # Papan kecil (seperti rekaman 90-250 cm pada papan 25 mm) -> di bawah batas.
+    kecil = grid.copy()
+    kecil[:, :, 0, 0] = 100 + np.arange(cols) * 5  # lebar 35 px
+    assert coverage(kecil, (cols, rows), 640) < MIN_COVERAGE
+    assert MIN_COVERAGE < GOOD_COVERAGE

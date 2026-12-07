@@ -89,7 +89,7 @@ pip install -r requirements-dev.txt      # pytest, untuk uji otomatis
 Dijalankan dan diuji pada **Windows 11 64-bit + Python 3.13.0 + OpenCV 5.1.0
 + NumPy 2.1.3**. Program tidak memakai API yang dihapus di OpenCV 5, jadi
 `opencv-python>=4.8` tetap sah; versi **4.10.0** juga sudah diuji dan seluruh
-85 tes lulus.
+86 tes lulus.
 
 **Mengapa OpenCV 5.1 (bukan 4.10).** Pada uji adegan sintetis yang sama
 (Ryzen 7 6800H, 640x480, SGBM 128 disparitas), jalur pengukuran memberi:
@@ -141,8 +141,19 @@ memang mengambil 5.1), dan tetap catat versi di laporan.
 
 ### 5.0 Sebelum mulai
 
-- Kamera dipasang kaku; setelah kalibrasi **jangan digeser**.
-- Matikan autofocus dan auto-exposure agar intrinsik tidak berubah.
+- Kamera dipasang kaku; setelah kalibrasi **jangan digeser**. Kedua lensa harus
+  satu garis lurus dan satu bidang — kamera yang maju 5 cm saja membuat
+  rektifikasi miring dan disparity nyaris kosong.
+- Matikan autofocus dan auto-exposure agar intrinsik tidak berubah. Autofokus
+  dimatikan otomatis oleh program; bila driver menolak (muncul
+  `[info] autofokus ... tidak bisa dimatikan`), patok fokusnya dengan `--fokus`
+  **nilai yang sama** untuk kedua kamera.
+- **Papan harus mengisi 30-60% lebar frame.** Ini syarat terpenting: papan yang
+  hanya 5-10% lebar frame (mis. papan 25 mm dilihat dari 1,5-2,5 m) membuat
+  fokus dan distorsi tidak terikat, `fx` bisa meleset puluhan persen, dan
+  `stereoCalibrate` menerjemahkan selisih `fx` itu menjadi translasi palsu
+  (baseline miring). Program menolak menyimpan gambar bila papan < 20% lebar
+  frame dan menampilkan persentasenya di layar.
 - `--pattern` adalah jumlah **sudut dalam** (titik pertemuan kotak), bukan
   jumlah kotak: chessboard 9 x 7 kotak → `--pattern 8 6` (default program).
 
@@ -156,7 +167,10 @@ python tools/capture_pairs.py --sbs 0 --pattern 8 6 --out data
 
 Gerakkan papan ke berbagai posisi, jarak, dan kemiringan sampai seluruh bidang
 citra terwakili (terutama pojok). Tekan `spasi` saat papan terdeteksi di
-**kedua** kamera; `q` keluar. Hasilnya `data/left/pair_0001.png` dan
+**kedua** kamera dan statusnya hijau (papan >= 20% lebar frame); `q` keluar.
+Jarak aman untuk papan 25 mm adalah **35-90 cm**, untuk kotak 40-50 mm sekitar
+**60-120 cm**. Kalau status kuning "TERLALU KECIL", dekatkan papan atau pakai
+kotak yang lebih besar — jangan dipaksa simpan. Hasilnya `data/left/pair_0001.png` dan
 `data/right/pair_0001.png` yang berpasangan.
 
 ### 5.2 Jalankan kalibrasi
@@ -691,7 +705,7 @@ dashboard.png  data.npz  cloud.ply  measurements.csv  info.json
 python -m pytest -q
 ```
 
-85 tes, tanpa kamera dan tanpa video asli: memakai adegan sintetis
+86 tes, tanpa kamera dan tanpa video asli: memakai adegan sintetis
 (`stereo/synth.py`) dan kalibrasi di `calib/examples/` (khusus pytest, tidak
 pernah dipakai aplikasi). Yang diperiksa antara lain:
 
@@ -701,6 +715,8 @@ pernah dipakai aplikasi). Yang diperiksa antara lain:
 - `Z = f B / d` dan konsistensi `Q`, `P1`, `P2`;
 - pengaman rektifikasi: alpha otomatis dipilih saat citra menyusut, dan citra
   dengan rasio aspek berbeda ditolak dengan pesan jelas (`tests/test_calibration.py`);
+- cakupan papan saat pengambilan gambar dihitung dan papan < 20% lebar frame
+  ditolak (`tests/test_calibrate_tool.py`);
 - `numDisparities` otomatis dari jarak terdekat (`tests/test_depth.py`);
 - baris epipolar sejajar setelah rektifikasi (fitur ORB);
 - regresi koreksi jarak mengembalikan `B'` dan `δ` yang diketahui;
@@ -715,7 +731,9 @@ pernah dipakai aplikasi). Yang diperiksa antara lain:
 |---|---|
 | Sudut tidak terdeteksi | Pattern salah (pakai sudut dalam, bukan jumlah kotak), papan terpotong, blur, kontras kurang. |
 | Hanya satu kamera mendeteksi | Papan terlalu ke samping; pastikan terlihat di kedua kamera. |
+| RMS intrinsik > 0.5 px | Papan terlalu kecil di frame (< 20% lebar) atau blur. Dekatkan papan / pakai kotak lebih besar; cek juga `--fokus`. |
 | RMS > 1 px / banyak pasangan dibuang | Variasi pose kurang, papan melengkung, gambar blur, kamera bergeser. Ambil ulang. |
+| Baseline miring (komponen T depan/belakang > 1 cm), area rektifikasi < 70% | `fx` kiri dan kanan beda > 2%. Penyebab: fokus kedua kamera tidak sama (autofokus masih aktif) atau papan terlalu kecil. Patok `--fokus` sama untuk kedua kamera, dekatkan papan, kalibrasi ulang. |
 | Kepala/kaki terpotong di citra rektifikasi | Pakai `--alpha 1` saat kalibrasi. |
 | Baseline aneh | `--square-mm` salah, atau nama file kiri/kanan tidak berpasangan. |
 | Jarak sistematis meleset 5-10% | Belum menjalankan `tools/kalibrasi_jarak.py` (bagian 6). |

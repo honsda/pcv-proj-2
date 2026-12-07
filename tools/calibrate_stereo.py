@@ -526,6 +526,14 @@ def main() -> int:
         f"(rasio {result.P1[0, 0] / result.K1[0, 0]:.2f})"
     )
 
+    if max(result.rms_left, result.rms_right) > 0.5:
+        print(
+            f"[peringatan] RMS intrinsik {result.rms_left:.2f} / {result.rms_right:.2f} px "
+            "(idealnya < 0.5). Penyebab paling sering: papan terlalu kecil/jauh di "
+            "frame (<20% lebar) sehingga fokus & distorsi tidak terikat dan fx bisa "
+            "meleset puluhan persen. Ulangi ambil gambar dengan papan mengisi "
+            "30-60% lebar frame."
+        )
     if result.rms_stereo > 1.0:
         print("[peringatan] RMS stereo > 1 px. Sebaiknya ulangi ambil gambar "
               "(lebih variatif, lebih tajam, chessboard rata).")
