@@ -53,7 +53,7 @@ manual (meteran), supaya galat program bisa dibuktikan, bukan hanya diklaim.
 | Baseline | **10 cm** (diukur meteran antar pusat lensa, dipakai sebagai pembanding hasil kalibrasi) |
 | Chessboard | **9 x 7 kotak = 8 x 6 sudut dalam**, sisi kotak **2,5 cm (25 mm)** |
 | Komputer | **ASUS ROG Strix G513RC** — AMD Ryzen 7 6800H (8 core / 16 thread), RAM 24 GB, NVIDIA GeForce RTX 3050 Laptop GPU, Windows 11 64-bit |
-| Lingkungan program | Python **3.13.0**, **OpenCV 4.10.0**, **NumPy 2.1.3** |
+| Lingkungan program | Python **3.13.0**, **OpenCV 5.1.0**, **NumPy 2.1.3** |
 | Subjek | **Abdullah**, tinggi badan **169-171 cm** (dipakai 170 cm sebagai ground truth) |
 | Objek | **kardus 22 x 21 x 12 cm** |
 | Alat ukur manual | meteran (ground truth tinggi badan, dimensi kardus, jarak kamera) |
@@ -86,9 +86,24 @@ pip install -r requirements.txt          # numpy>=1.24, opencv-python>=4.8
 pip install -r requirements-dev.txt      # pytest, untuk uji otomatis
 ```
 
-Dijalankan dan diuji pada **Windows 11 64-bit + Python 3.13.0 + OpenCV 4.10.0
-+ NumPy 2.1.3**. Versi lain yang masih 4.8+ juga aman (program tidak memakai
-API yang dihapus di OpenCV 5).
+Dijalankan dan diuji pada **Windows 11 64-bit + Python 3.13.0 + OpenCV 5.1.0
++ NumPy 2.1.3**. Program tidak memakai API yang dihapus di OpenCV 5, jadi
+`opencv-python>=4.8` tetap sah; versi **4.10.0** juga sudah diuji dan seluruh
+73 tes lulus.
+
+**Mengapa OpenCV 5.1 (bukan 4.10).** Pada uji adegan sintetis yang sama
+(Ryzen 7 6800H, 640x480, SGBM 128 disparitas), jalur pengukuran memberi:
+
+| OpenCV | Waktu SGBM / frame | Tinggi subjek (asli 120 cm) | Objek 24x18 cm terbaca |
+|---|---|---|---|
+| 4.10.0 | 173,4 ms | 121,70 cm (+1,4%) | 23,77 x 15,62 cm |
+| **5.1.0** | **150,1 ms** (−13%) | 122,07 cm (+1,7%) | 24,52 x **17,50** cm |
+
+Hasil disparity median identik (16,88 px) dan rasio piksel valid sama
+(0,57), tetapi SGBM 5.1 lebih rapi pada sisi pendek objek (15,6 → 17,5 cm
+terhadap asli 18 cm) — penting karena tebal kardus hanya mencakup beberapa
+puluh piksel. Kesimpulan: pakai 5.1.0 (default `pip install` sekarang
+memang mengambil 5.1), dan tetap catat versi di laporan.
 
 - **Izin kamera (Windows 11)**: *Settings > Privacy & security > Camera* →
   aktifkan "Camera access" dan "Let desktop apps access your camera".
@@ -456,7 +471,8 @@ Diisi dari `python main.py --check --calib kamera` (**hasil kalibrasi sendiri**)
 | `B'` (koreksi jarak) | _(isi)_ cm |
 | `δ` / `delta_px` (koreksi jarak) | _(isi)_ px |
 | Komputer | ASUS ROG Strix G513RC — Ryzen 7 6800H, RAM 24 GB, RTX 3050, Windows 11 64-bit |
-| Versi program | Python 3.13.0, OpenCV 4.10.0, NumPy 2.1.3 |
+| Versi program | Python 3.13.0, OpenCV 5.1.0, NumPy 2.1.3 |
+| Uji versi alternatif | OpenCV 4.10.0 — 73 tes lulus, SGBM 173 ms/frame (5.1: 150 ms) |
 
 ### 12.2 Bukti rektifikasi
 
