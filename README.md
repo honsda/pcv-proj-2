@@ -595,32 +595,45 @@ Diisi dari `python main.py --check --calib kamera` (**hasil kalibrasi sendiri**)
 | Resolusi | 640 x 480 |
 | Chessboard (sudut dalam) | 8 x 6 (papan 9 x 7 kotak) |
 | Sisi kotak | 25 mm |
-| Jumlah pasangan dipakai / diambil | _(isi, mis. 28 / 34)_ |
-| RMS reproyeksi | _(isi)_ px |
-| Baseline `B` (hasil kalibrasi) | _(isi)_ cm — seharusnya dekat 10 cm |
-| `f` kiri / `f` rektifikasi | _(isi)_ px |
-| `alpha` stereoRectify | 1 (tampak penuh) |
-| `B'` (koreksi jarak) | _(isi)_ cm |
-| `δ` / `delta_px` (koreksi jarak) | _(isi)_ px |
-| Fokus kamera (`focus_value`) | _(isi)_ — nilai `--fokus` yang dipakai saat capture dan rekam |
+| Jumlah pasangan dipakai / diambil | 24 / 25 |
+| RMS reproyeksi | kiri 0.190, kanan 0.182, stereo 0.223 px |
+| Baseline `B` (hasil kalibrasi) | 10.31 cm (0.1031 m) — dekat 10 cm |
+| `f` kiri / `f` rektifikasi | 500.6 / 473.9 px |
+| `alpha` stereoRectify | 1 (tampak penuh), area valid 83.8% |
+| `B'` (koreksi jarak) | tidak dipakai — `B' = B` |
+| `δ` / `delta_px` (koreksi jarak) | 0 (tanpa `calib/range_*.json`) |
+| Fokus kamera (`focus_value`) | 421 — dipakai lagi otomatis saat merekam |
 | Komputer | ASUS ROG Strix G513RC — Ryzen 7 6800H, RAM 24 GB, RTX 3050, Windows 11 64-bit |
 | Versi program | Python 3.13.0, OpenCV 5.1.0, NumPy 2.1.3 |
 | Uji versi alternatif | OpenCV 4.10.0 — seluruh tes lulus, SGBM 173 ms/frame (5.1: 150 ms) |
 
 ### 12.2 Bukti rektifikasi
 
-`tools/rectify_check.py` pada pasangan gambar yang sama:
+Pasangan gambar kalibrasi `data/left|right/pair_0005.png` (papan 8x6 sudut
+dalam, 25 mm, terdeteksi di kedua kamera), lalu diukur selisih baris `dy`
+48 sudut papan sebelum dan sesudah rektifikasi:
 
 | | Sebelum rektifikasi | Sesudah rektifikasi |
 |---|---|---|
-| `dy` median | _(isi)_ px | _(isi)_ px |
-| `dy` rata-rata | _(isi)_ px | _(isi)_ px |
-| `dy` p95 | _(isi)_ px | _(isi)_ px |
-| `dy` maks | _(isi)_ px | _(isi)_ px |
-| Jumlah pasangan fitur | _(isi)_ | _(isi)_ |
-| Disparitas median | - | _(isi)_ px |
+| `dy` median | 6.79 px | 0.15 px |
+| `dy` rata-rata | 6.77 px | 0.15 px |
+| `dy` p95 | 7.71 px | 0.31 px |
+| `dy` maks | 8.00 px | 0.45 px |
+| Jumlah sudut | 48 | 48 |
+| Disparitas median | - | 101.3 px |
 
-Bukti gambar: `out/rectify_check.png` _(tempel di sini)_.
+![Pasangan chessboard dan sudut terdeteksi](docs/kalibrasi_pasangan.png)
+
+*Pasangan mentah kamera kiri|kanan; titik warna = sudut papan yang terdeteksi
+`findChessboardCornersSB`.*
+
+![Sebelum dan sesudah rektifikasi](docs/kalibrasi_rektifikasi.png)
+
+*Atas: mentah, baris sudut papan meleset 6.8 px antar kamera. Bawah: setelah
+rektifikasi, sudut yang sama jatuh di baris yang sama (0.15 px); garis kuning
+menembus deretan sudut di kedua kamera. Hasil `tools/rectify_check.py` (fitur
+ORB) pada pasangan yang sama juga turun dari `dy` median 3.46 px menjadi
+0.00 px.*
 
 ### 12.3 Bukti disparity & kedalaman
 
@@ -645,16 +658,28 @@ valid (lihat bagian 14).*
 |---|---|
 | Resolusi | 640 x 480 |
 | Algoritma / `blockSize` | SGBM / 5 |
-| `numDisparities` / `min-jarak` | _(isi, mis. 64 / 100 cm)_ |
-| Rasio piksel valid (disparity) | _(isi)_ % |
-| Area valid rektifikasi (`valid_area`) | _(isi)_ % |
-| Jarak terdekat yang terukur | _(isi)_ m |
+| `numDisparities` / `min-jarak` | 64 / 100 cm |
+| Rasio piksel valid (disparity) | 66.1% (kamera langsung), 57.3% (frame video 600) |
+| Area valid rektifikasi (`valid_area`) | 83.8% |
+| Jarak terdekat yang terukur | ±1.0 m (batas `--min-jarak`); 1% piksel valid terdekat 1.08 m |
 
 Tepi hitam di `disparity.png`/`depth.png` **bukan bug**: itu area tanpa
 kedalaman valid (pinggir rektifikasi `alpha=1`, selebar `numDisparities`
 kolom kiri yang tidak punya pasangan, dan daerah tak bertekstur). Penjelasan
 lengkap ada di bagian 14. Sebutkan persentase piksel valid di laporan dan
 jangan mengukur di tepi.
+
+Contoh pengukuran objek pada frame video 600 (`docs/objek_terukur.png`):
+kotak kardus diukur **22.5 x 12.2 cm** pada jarak **150 cm**. Sisi 22 cm
+menghadap kamera; tebal 12 cm terbaca karena kotak dipegang dengan sisi
+22x12 menghadap kamera.
+
+![Pengukuran objek pada frame video](docs/objek_terukur.png)
+
+*Kiri: frame kiri terrektifikasi dengan persegi minimum-area (kuning) dan
+label dimensi. Kanan: perbesaran 3x dengan panah lebar/tinggi. Program
+mengukur sisi kotak lewat `cv2.minAreaRect`, skalanya dari kedalaman median
+di dalam siluet: `cm = px · Z / f`.*
 
 ### 12.4 Hasil pengukuran
 
@@ -728,7 +753,8 @@ calib/
 data/                       gambar chessboard (left/ right/), diabaikan git
 video/                      video rekaman (diabaikan git)
 hasil/                      keluaran ukur: CSV, JSON, video anotasi, evaluasi.md
-docs/                       GIF dashboard untuk README/laporan
+docs/                       gambar bukti: pasangan chessboard, rektifikasi,
+                            objek terukur, GIF dashboard
 tools/
   capture_pairs.py          ambil pasangan gambar chessboard
   cek_fokus.py              cari nilai fokus terbaik (ketajaman kedua kamera)
