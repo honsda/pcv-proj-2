@@ -182,6 +182,53 @@ def robust_bbox(mask: np.ndarray, min_column_fraction: float = 0.5):
         return None
     return int(keep.min()), int(min(tops)), int(keep.max()) + 1, int(max(bottoms)) + 1
 
+def _trim_floor_shadow(
+    mask: np.ndarray,
+    result: DepthResult,
+    z_units: float,
+    max_fraction: float = 0.25,
+    z_tolerance: float = 0.10,
+    min_valid: float = 0.25,
+) -> np.ndarray:
+    """Potong baris bawah yang hanya bayangan/lantai, bukan tubuh.
+
+    Bayangan di lantai (atau pantulan di lantai mengkilap) ikut terdeteksi
+    sebagai foreground dan membuat kotak subjek turun melewati kaki. Baris
+    bayangan umumnya tidak punya disparity valid atau berada lebih jauh dari
+    subjek (``Z > z_subjek + 10%``), jadi baris seperti itu dibuang dari bawah.
+    Hanya ``max_fraction`` bawah kotak yang diperiksa agar kaki yang sah tidak
+    ikut terpotong.
+    """
+    ys, _ = np.nonzero(mask)
+    if ys.size == 0:
+        return mask
+    y_top, y_bottom = int(ys.min()), int(ys.max()) + 1
+    window = max(1, int((y_bottom - y_top) * max_fraction))
+
+    bottom = y_bottom
+    for _ in range(window):
+        row = bottom - 1
+        if row <= y_top:
+            break
+        band = mask[row] > 0
+        count = int(band.sum())
+        if count == 0:
+            bottom = row
+            continue
+        valid = result.valid[row] & band
+        if valid.sum() < count * min_valid:
+            bottom = row
+            continue
+        row_z = float(np.median(result.depth[row][valid]))
+        if row_z > z_units * (1.0 + z_tolerance):
+            bottom = row
+            continue
+        break
+
+    trimmed = mask.copy()
+    trimmed[bottom:] = 0
+    return trimmed
+
 def measure_subject(
     frame_bgr: np.ndarray,
     result: DepthResult,
@@ -208,6 +255,20 @@ def measure_subject(
     if height_px < 10:
         return None
 
+    band = (int(y0 + height_px * torso_band[0]), int(y0 + height_px * torso_band[1]))
+    z, count, spread = _median_depth(result, mask > 0, rows=band)
+    if z is None:
+        z, count, spread = _median_depth(result, mask > 0)
+    if z is None:
+        return None
+
+    # Buang bayangan lantai di bawah kaki, lalu hitung ulang kotak & kedalaman.
+    trimmed = _trim_floor_shadow(mask, result, z)
+    box = robust_bbox(trimmed) or box
+    x0, y0, x1, y1 = box
+    height_px = float(y1 - y0)
+    if height_px < 10:
+        return None
     band = (int(y0 + height_px * torso_band[0]), int(y0 + height_px * torso_band[1]))
     z, count, spread = _median_depth(result, mask > 0, rows=band)
     if z is None:

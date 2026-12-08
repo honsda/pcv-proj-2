@@ -1,4 +1,4 @@
-# PCV Project 2 — Pengukuran Subjek dan Objek dengan Stereo Camera
+# PCV Project 2: Pengukuran Subjek dan Objek dengan Stereo Camera
 
 Program stereo vision dengan **Python + OpenCV + NumPy** yang mengukur:
 
@@ -21,7 +21,7 @@ manual (meteran), supaya galat program bisa dibuktikan, bukan hanya diklaim.
 
 > **Cara membaca README ini.** Bagian 1–11 adalah panduan operasional, lengkap
 > dan sudah siap dijalankan begitu kamera terpasang. Bagian 12 adalah laporan
-> hasil; tempat yang bertanda `_(isi)_` atau `…` diisi setelah perekaman video
+> hasil, tempat yang bertanda `_(isi)_` atau `…` diisi setelah perekaman video
 > sendiri, karena angkanya bergantung pada kamera dan objek yang dipakai.
 
 ---
@@ -32,10 +32,10 @@ manual (meteran), supaya galat program bisa dibuktikan, bukan hanya diklaim.
 |---|---|
 | Hanya OpenCV + NumPy | `requirements.txt`: `opencv-python`, `numpy` (`pygrabber` opsional, hanya untuk nama kamera di Windows) |
 | Masukan berupa **video** | `tools/rekam_video.py` → `tools/ukur_video.py` |
-| Kalibrasi dilakukan sendiri, **tanpa kalibrasi contoh** | `tools/capture_pairs.py` + `tools/calibrate_stereo.py`; folder `calib/` kosong sampai Anda mengalibrasi |
+| Kalibrasi dilakukan sendiri, **tanpa kalibrasi contoh** | `tools/capture_pairs.py` + `tools/calibrate_stereo.py`, folder `calib/` kosong sampai Anda mengalibrasi |
 | Rektifikasi dibuktikan | `tools/rectify_check.py` (selisih baris epipolar fitur ORB) |
 | Jarak dari disparity | `stereo/depth.py` (SGBM → `Z = f B' / (d + δ)`) |
-| Peta disparity & kedalaman | `main.py` (dashboard 2x2); contoh animasi `docs/dashboard_kedalaman.gif` (bagian 12.3) |
+| Peta disparity & kedalaman | `main.py` (dashboard 2x2), contoh animasi `docs/dashboard_kedalaman.gif` (bagian 12.3) |
 | Ukuran subjek (tinggi) | `stereo/measure.py: measure_subject` |
 | Ukuran objek (p/l/t) | `stereo/measure.py: measure_object` |
 | Satuan cm | `stereo/calibration.py` (`to_meters`), semua keluaran dalam cm |
@@ -53,24 +53,24 @@ manual (meteran), supaya galat program bisa dibuktikan, bukan hanya diklaim.
 | Resolusi perekaman | 640 x 480 (sesuai resolusi kalibrasi) |
 | Baseline | **10 cm** (diukur meteran antar pusat lensa, dipakai sebagai pembanding hasil kalibrasi) |
 | Chessboard | **9 x 7 kotak = 8 x 6 sudut dalam**, sisi kotak **2,5 cm (25 mm)** |
-| Komputer | **ASUS ROG Strix G513RC** — AMD Ryzen 7 6800H (8 core / 16 thread), RAM 24 GB, NVIDIA GeForce RTX 3050 Laptop GPU, Windows 11 64-bit |
+| Komputer | **ASUS ROG Strix G513RC**, AMD Ryzen 7 6800H (8 core / 16 thread), RAM 24 GB, NVIDIA GeForce RTX 3050 Laptop GPU, Windows 11 64-bit |
 | Lingkungan program | Python **3.13.0**, **OpenCV 5.1.0**, **NumPy 2.1.3** |
 | Subjek | **Abdullah**, tinggi badan **169-171 cm** (dipakai 170 cm sebagai ground truth) |
-| Objek | **kardus 22 x 21 x 12 cm** |
+| Objek | **kardus 21 x 12 x 21 cm** |
 | Alat ukur manual | meteran (ground truth tinggi badan, dimensi kardus, jarak kamera) |
 
 Catatan teknis:
 
-- Kedua webcam harus **kaku** di dual mount; baseline yang bergeser setelah
+- Kedua webcam harus **kaku** di dual mount, baseline yang bergeser setelah
   kalibrasi membatalkan seluruh hasil.
-- Dua webcam USB berbagi bandwidth pada satu bus; kalau frame drop, turunkan
+- Dua webcam USB berbagi bandwidth pada satu bus, kalau frame drop, turunkan
   FPS (`--fps 15`) atau resolusi, dan hubungkan kedua kamera ke port USB
   berbeda (hindari hub pasif).
 - Fokus harus **tetap** dari kalibrasi sampai perekaman. Autofokus boleh
-  dipakai untuk mencari fokus, lalu dikunci (`--fokus lock`); lihat bagian
+  dipakai untuk mencari fokus, lalu dikunci (`--fokus lock`), lihat bagian
   5.0.1. Ini sama dengan cara repo pembanding mematikan autofokus lewat
   EMEETLINK. Auto-exposure juga sebaiknya dimatikan lewat app kamera.
-- CPU (Ryzen 7 6800H) dipakai untuk SGBM; GPU tidak diperlukan — program
+- CPU (Ryzen 7 6800H) dipakai untuk SGBM, GPU tidak diperlukan, program
   murni CPU dengan OpenCV.
 - Chessboard yang dipakai adalah 8 x 6 **sudut dalam**, jadi perintah memakai
   `--pattern 8 6` (default program sudah disetel ke angka ini). Sisi kotak
@@ -91,7 +91,7 @@ pip install -r requirements-dev.txt      # pytest, untuk uji otomatis
 
 Dijalankan dan diuji pada **Windows 11 64-bit + Python 3.13.0 + OpenCV 5.1.0
 + NumPy 2.1.3**. Program tidak memakai API yang dihapus di OpenCV 5, jadi
-`opencv-python>=4.8` tetap sah; versi **4.10.0** juga sudah diuji dan seluruh
+`opencv-python>=4.8` tetap sah, versi **4.10.0** juga sudah diuji dan seluruh
 88 tes lulus.
 
 **Mengapa OpenCV 5.1 (bukan 4.10).** Pada uji adegan sintetis yang sama
@@ -104,14 +104,14 @@ Dijalankan dan diuji pada **Windows 11 64-bit + Python 3.13.0 + OpenCV 5.1.0
 
 Hasil disparity median identik (16,88 px) dan rasio piksel valid sama
 (0,57), tetapi SGBM 5.1 lebih rapi pada sisi pendek objek (15,6 → 17,5 cm
-terhadap asli 18 cm) — penting karena tebal kardus hanya mencakup beberapa
+terhadap asli 18 cm), penting karena tebal kardus hanya mencakup beberapa
 puluh piksel. Kesimpulan: pakai 5.1.0 (default `pip install` sekarang
 memang mengambil 5.1), dan tetap catat versi di laporan.
 
 - **Izin kamera (Windows 11)**: *Settings > Privacy & security > Camera* →
   aktifkan "Camera access" dan "Let desktop apps access your camera".
 - `pygrabber` (Windows) dipakai opsional untuk menampilkan **nama** kamera di
-  `python main.py --list`; tanpa itu kamera tetap bisa dipakai lewat index
+  `python main.py --list`, tanpa itu kamera tetap bisa dipakai lewat index
   (`--left 0 --right 1`).
 - Perintah di README ini memakai `python` dan garis miring `/` (jalan di
   Windows maupun macOS/Linux). Di macOS/Linux ganti aktivasi venv menjadi
@@ -146,26 +146,26 @@ memang mengambil 5.1), dan tetap catat versi di laporan.
 
 ### 5.0 Sebelum mulai
 
-- Kamera dipasang kaku; setelah kalibrasi **jangan digeser**. Kedua lensa harus
-  satu garis lurus dan satu bidang — kamera yang maju 5 cm saja membuat
+- Kamera dipasang kaku, setelah kalibrasi **jangan digeser**. Kedua lensa harus
+  satu garis lurus dan satu bidang, kamera yang maju 5 cm saja membuat
   rektifikasi miring dan disparity nyaris kosong.
 - Fokus dan exposure harus tetap agar intrinsik tidak berubah. Saat mengambil
   gambar, program memakai mode `--fokus lock` secara default: autofokus
   dibiarkan mencari fokus, lalu lensa dikunci. Bila driver menolak (muncul
   `[info] autofokus ... tidak bisa dimatikan`), patok nilainya dengan
-  `--fokus N` yang **sama** untuk kedua kamera; cara memilih `N` ada di
+  `--fokus N` yang **sama** untuk kedua kamera, cara memilih `N` ada di
   bagian 5.0.1.
 - **Papan idealnya mengisi 30-60% lebar frame.** Papan yang terlalu kecil
   membuat fokus dan distorsi tidak terikat, `fx` bisa meleset puluhan persen,
   dan `stereoCalibrate` menerjemahkan selisih `fx` itu menjadi translasi palsu
   (baseline miring). Program menolak menyimpan gambar bila papan < 20% lebar
   frame dan menampilkan persentasenya di layar. Papan 25 mm di jarak 1,5 m
-  berada di sekitar batas 20% itu; di 2 m biasanya sudah di bawahnya.
+  berada di sekitar batas 20% itu, di 2 m biasanya sudah di bawahnya.
 - **Kalau dulu bisa di 1,5-2 m:** versi lama belum punya penjaga cakupan 20%.
   Untuk mengulang perilaku itu, tambahkan `--no-check` (tetap simpan walau
   papan kecil/tidak terdeteksi), lalu periksa `rms_left`, `rms_right`, dan
   `rms_stereo` di YAML. Kalau RMS membesar atau baseline miring, dekatkan
-  papan / pakai kotak lebih besar — jangan dipaksa.
+  papan / pakai kotak lebih besar, jangan dipaksa.
 - `--pattern` adalah jumlah **sudut dalam** (titik pertemuan kotak), bukan
   jumlah kotak: chessboard 9 x 7 kotak → `--pattern 8 6` (default program).
 
@@ -174,18 +174,18 @@ memang mengambil 5.1), dan tetap catat versi di laporan.
 Repo pembanding (Yuke) memakai `DISABLE_AUTOFOCUS = True` dan
 `FOCUS_VALUE = None`: autofokus dimatikan lewat **EMEETLINK**, tetapi tidak
 dipatok ke angka tertentu. Jadi lensa berhenti di posisi fokus terakhir yang
-dipilih autofokus — **bukan** autofokus yang terus hidup. Itu pendekatan yang
+dipilih autofokus, **bukan** autofokus yang terus hidup. Itu pendekatan yang
 paling aman, dan sekarang menjadi default di program ini:
 
 | Mode | Perilaku | Kapan dipakai |
 |---|---|---|
-| `--fokus lock` (default) | Autofokus mencari fokus, lalu dibekukan; nilainya dicatat | Kalibrasi & rekaman (cara EMEETLINK) |
+| `--fokus lock` (default) | Autofokus mencari fokus, lalu dibekukan, nilainya dicatat | Kalibrasi & rekaman (cara EMEETLINK) |
 | `--fokus N` | Fokus manual di angka `N` | Driver tidak bisa membaca nilai autofokus, atau ingin mengulang fokus yang sama |
-| `--fokus auto` | Autofokus terus hidup | **Hanya pratinjau** — jangan untuk kalibrasi/rekaman |
+| `--fokus auto` | Autofokus terus hidup | **Hanya pratinjau**, jangan untuk kalibrasi/rekaman |
 
 Kenapa autofokus tidak boleh dibiarkan hidup: fokus yang berubah mengubah
 panjang fokus efektif, sehingga matriks `K` hasil kalibrasi tidak berlaku lagi.
-Dua kamera juga bisa memilih fokus berbeda; `fx` kiri/kanan berbeda >2% lalu
+Dua kamera juga bisa memilih fokus berbeda, `fx` kiri/kanan berbeda >2% lalu
 `stereoCalibrate` menerjemahkannya menjadi baseline miring.
 
 Kalau gambar terasa lebih tajam saat autofokus hidup, itu tanda nilai fokus
@@ -207,13 +207,13 @@ satu nilai yang seimbang. Contoh:
 Hasil uji di mesin ini (EMEET SmartCam C960 4K, Windows 11, DirectShow):
 `CAP_PROP_FOCUS` terbaca dan bisa ditulis (rentang 0-1000). Pada adegan uji,
 autofokus berhenti di 379 (kiri) dan 388 (kanan), sedangkan sapuan 0-1000
-menyarankan 380 — jadi `--fokus lock` mengunci di sekitar angka yang sama.
+menyarankan 380, jadi `--fokus lock` mengunci di sekitar angka yang sama.
 Angka ini bisa berbeda saat papan/subjek berada di jarak kerja lain.
 
 Dengan papan 9 x 7 kotak berukuran 25 mm (lebar 22,5 cm), papan mengisi
-sekitar 30-50% lebar frame pada jarak 35-50 cm; di jarak 1,5 m papan hanya
+sekitar 30-50% lebar frame pada jarak 35-50 cm, di jarak 1,5 m papan hanya
 sekitar 12% lebar frame. Deteksi masih mungkin pada ukuran itu, tetapi
-akurasi kalibrasi lebih rendah — untuk kalibrasi yang baik papan sebaiknya
+akurasi kalibrasi lebih rendah, untuk kalibrasi yang baik papan sebaiknya
 30-60% lebar frame. Nilai fokus yang tajam untuk papan di 1,5-2 m (mis. 421
 pada uji ini) berbeda dari nilai untuk adegan dekat (380). Ukur di jarak
 yang akan dipakai, jangan menebak dari jarak lain. Kalau jarak rekam jauh,
@@ -223,7 +223,7 @@ kalibrasi di jarak rekam supaya fokusnya sama.
 Pakai nilai itu untuk kalibrasi **dan** rekaman. Fokus yang dipakai saat
 capture disimpan di `data/focus.json`, disalin ke YAML oleh
 `tools/calibrate_stereo.py`, lalu dipakai otomatis oleh `main.py` dan
-`tools/rekam_video.py` — tidak perlu diingat manual. Bila driver tidak
+`tools/rekam_video.py`, tidak perlu diingat manual. Bila driver tidak
 melaporkan nilai fokus (`[info] ... driver tidak melaporkan nilai fokusnya`),
 mode `lock` tetap membekukan lensa, tetapi nilainya tidak bisa dipakai ulang:
 pilih angka dengan `cek_fokus.py` lalu pakai `--fokus N`.
@@ -232,7 +232,7 @@ Catatan jarak: papan 25 mm idealnya diambil dari 35-90 cm agar mengisi
 30-60% lebar frame, tetapi pada rig ini papan masih terdeteksi di sekitar
 1,5 m (di batas 20%). Di 2 m biasanya sudah terlalu kecil. Satu nilai fokus
 tidak bisa paling tajam di dua jarak sekaligus. **Prioritaskan jarak
-rekaman**; papan yang sedikit lebih lembut masih bisa dideteksi, dan kalau
+rekaman**, papan yang sedikit lebih lembut masih bisa dideteksi, dan kalau
 perlu cetak kotak lebih besar (30-40 mm) supaya bisa diambil dari 0,8-1,2 m.
 Jalankan `cek_fokus.py` sekali dengan papan di jarak kalibrasi dan sekali
 dengan subjek di jarak rekaman, lalu pilih nilai yang masih tinggi di
@@ -255,11 +255,11 @@ Kalau papan 25 mm diambil dari sekitar 1,5 m dan statusnya "TERLALU KECIL"
 Contoh nilai fokus yang bisa dicoba untuk jarak itu: `--fokus 421`. Kalau
 papan tetap terdeteksi tetapi kamu yakin hasilnya cukup, `--no-check`
 melewati cek cakupan sekaligus cek deteksi. Tetap periksa RMS kalibrasi
-setelahnya; kalau membesar, dekatkan papan.
+setelahnya, kalau membesar, dekatkan papan.
 
 Gerakkan papan ke berbagai posisi, jarak, dan kemiringan sampai seluruh bidang
 citra terwakili (terutama pojok). Tekan `spasi` saat papan terdeteksi di
-**kedua** kamera dan statusnya hijau (papan >= 20% lebar frame); `q` keluar.
+**kedua** kamera dan statusnya hijau (papan >= 20% lebar frame), `q` keluar.
 Jarak ideal untuk papan 25 mm adalah **35-90 cm**, untuk kotak 40-50 mm sekitar
 **60-120 cm**. Kalau status kuning "TERLALU KECIL", dekatkan papan, pakai
 kotak yang lebih besar, atau paksa dengan `--no-check`. Hasilnya `data/left/pair_0001.png` dan
@@ -274,7 +274,7 @@ python tools/calibrate_stereo.py --left-dir data/left --right-dir data/right \
 
 | Opsi | Arti |
 |---|---|
-| `--square-mm` | panjang sisi satu kotak (mm). **Wajib benar**; salah di sini membuat baseline dan semua kedalaman salah. |
+| `--square-mm` | panjang sisi satu kotak (mm). **Wajib benar**, salah di sini membuat baseline dan semua kedalaman salah. |
 | `--alpha` | `1` = citra rektifikasi tampak penuh (tidak ada tepi hitam yang memotong kepala/kaki). Default sekarang `1`. Bila nilai itu membuat rektifikasi rusak (fokus negatif / area isi < 60 %), alpha diturunkan otomatis dan dicatat di baris `[info] alpha`. |
 | `--fix-k3` / `--no-fix-k3` | Patok `k3 = 0` saat kalibrasi intrinsik (default **aktif**). Tanpa ini, `k3` bisa overfit (≈1) sehingga `stereoRectify` memperkecil citra 2–3× dan disparity nyaris kosong. |
 | `--max-reproj` | Pasangan gambar dengan galat reproyeksi di atas nilai ini (px) dibuang otomatis, selama jumlah pasangan masih ≥ `--min-pairs`. |
@@ -282,15 +282,15 @@ python tools/calibrate_stereo.py --left-dir data/left --right-dir data/right \
 | `--focus-file` | Lokasi `focus.json` (default: `<folder induk left-dir>/focus.json`). Nilai fokusnya ikut disimpan ke YAML. |
 
 Keluaran: `calib/stereo_calibration_kamera.yaml` (+ `out/kalibrasi/`, pratinjau
-rektifikasi). Perhatikan baris `baseline` dan `f`; baseline harus masuk akal
+rektifikasi). Perhatikan baris `baseline` dan `f`, baseline harus masuk akal
 (sesuai jarak fisik kedua lensa).
 
 Fokus yang dipakai saat capture (`data/focus.json`) disalin ke YAML sebagai
 `focus_value`, lalu dipakai otomatis saat merekam. Kalau fokus kedua kamera
-berbeda, `fx` kiri dan kanan bisa berbeda >2%; `stereoCalibrate` lalu
+berbeda, `fx` kiri dan kanan bisa berbeda >2%, `stereoCalibrate` lalu
 menerjemahkannya menjadi offset maju-mundur antar kamera sehingga rektifikasi
 miring. Cek `fx` kedua kamera di keluaran kalibrasi dan pastikan dudukan kamera
-sejajar. Jangan mengubah fokus setelah langkah ini — kalau terpaksa, ulangi
+sejajar. Jangan mengubah fokus setelah langkah ini, kalau terpaksa, ulangi
 kalibrasi.
 
 ### 5.3 Cek parameter
@@ -340,7 +340,7 @@ dy rata-rata: < 1 px
 
 Bukti tersimpan di `out/rectify_check.png`: citra **mentah** (atas) dan citra
 **rektifikasi** (bawah) dengan garis bantu horizontal. Pada citra rektifikasi,
-titik pasangan harus berada pada baris yang hampir sama; pada citra mentah
+titik pasangan harus berada pada baris yang hampir sama, pada citra mentah
 tidak. Selisih `dy` sebelum vs sesudah rektifikasi dicatat di laporan
 (bagian 12.2).
 
@@ -390,7 +390,7 @@ jarak asli   d (px)     tanpa   galat    dengan   galat
 ```
 
 (Contoh di atas dari `--csv` buatan: makin jauh, bias tanpa koreksi makin
-besar — 0,6% di 1 m menjadi 9% di 2,5 m. Angka Anda sendiri akan berbeda.)
+besar, 0,6% di 1 m menjadi 9% di 2,5 m. Angka Anda sendiri akan berbeda.)
 
 Tersimpan di `calib/range_kamera.json` dan **otomatis dipakai** oleh
 `main.py` maupun `tools/ukur_video.py` saat kalibrasi dimuat, serta
@@ -414,7 +414,7 @@ python tools/rekam_video.py --left 0 --right 1 --out video/rekaman.mp4
 ```
 
 Fokus tidak perlu ditulis lagi: `rekam_video.py` memakai `focus_value` dari
-kalibrasi terbaru (kalau ada). Kalau ingin memaksa, pakai `--fokus N` — dan
+kalibrasi terbaru (kalau ada). Kalau ingin memaksa, pakai `--fokus N`, dan
 nilainya **harus sama** dengan saat kalibrasi. Jangan pakai `--fokus auto`:
 fokus yang bergerak di tengah rekaman membuat disparity dan ukuran kacau.
 
@@ -423,8 +423,8 @@ waktu di bagian 9):
 
 | Waktu | Isi |
 |---|---|
-| 0-3 detik | **ruangan kosong** (latar, tanpa orang) — dipakai MOG2 |
-| 3-25 detik | subjek berdiri tegak menghadap kamera, memegang objek di depan dada, jarak 1,5-2,5 m; bergerak pelan ke kiri/kanan |
+| 0-3 detik | **ruangan kosong** (latar, tanpa orang), dipakai MOG2 |
+| 3-25 detik | subjek berdiri tegak menghadap kamera, memegang objek di depan dada, jarak 1,5-2,5 m, bergerak pelan ke kiri/kanan |
 | 25-30 detik | subjek memutar objek: sisi depan, lalu sisi samping (untuk tebal) |
 
 Saran: sebut tinggi dan dimensi objek secara manual di luar video, dan catat
@@ -464,7 +464,7 @@ python tools/ukur_video.py --calib kamera --sbs video/rekaman.mp4 \
 | `--segmen "nama:a-b"` | Pembagian waktu (detik) untuk perhitungan terpisah, mis. muka depan vs muka samping. Tanpa ini, seluruh video dihitung sebagai satu segmen `semua`. |
 | `--warna` | Berkas HSV dari bagian 8. Tanpa berkas ini objek tidak diukur. |
 | `--tanpa-objek` / `--tanpa-subjek` | Matikan salah satu pengukuran. |
-| `--stride N` | Proses setiap N frame (mempercepat; latar tetap dipelajari pada semua frame). |
+| `--stride N` | Proses setiap N frame (mempercepat, latar tetap dipelajari pada semua frame). |
 | `--no-video` | Jangan tulis video hasil (mempercepat). |
 
 Contoh keluaran (angka Anda akan berbeda):
@@ -477,7 +477,7 @@ berdiri          456     171.2      188.4         -        -          -
 depan            120         -          -      21.9     20.6      141.7
 samping           63         -          -      21.5     11.8      143.2
 
-(satuan cm; angka dalam kurung = simpangan baku antar frame)
+(satuan cm, angka dalam kurung = simpangan baku antar frame)
 ```
 
 Semua ukuran piksel diubah ke cm memakai kedalaman pada titik itu:
@@ -494,7 +494,7 @@ angka cm mewakili seluruh area, bukan satu piksel.
 - `berdiri` → tinggi subjek (cm) dan jarak subjek dari kamera.
 - `depan` → dua sisi objek yang terlihat saat menghadap kamera
   (`objek_panjang_cm`, `objek_pendek_cm`).
-- `samping` → dua sisi objek saat diputar; sisi pendek di segmen ini adalah
+- `samping` → dua sisi objek saat diputar, sisi pendek di segmen ini adalah
   **tebal** objek.
 
 ---
@@ -502,7 +502,7 @@ angka cm mewakili seluruh area, bukan satu piksel.
 ## 10. Evaluasi terhadap pengukuran manual
 
 `ground_truth.json` di repo ini sudah terisi dengan angka ukur manual
-(tinggi subjek 170 cm, kardus 22 x 21 x 12 cm):
+(tinggi subjek 170 cm, kardus 21 x 12 x 21 cm):
 
 ```json
 {
@@ -537,7 +537,7 @@ MAE  : 0.57 cm
 MAPE : 1.24%
 ```
 
-(tabel di atas contoh dengan ringkasan buatan; angka Anda diisi dari hasil
+(tabel di atas contoh dengan ringkasan buatan, angka Anda diisi dari hasil
 ukur sebenarnya). Laporan Markdown otomatis ditulis ke `hasil/evaluasi.md`
 (siap ditempel ke bagian 12.5). `ukuran` yang bisa dipakai: `tinggi_cm`, `objek_panjang_cm`,
 `objek_pendek_cm`.
@@ -597,15 +597,15 @@ Diisi dari `python main.py --check --calib kamera` (**hasil kalibrasi sendiri**)
 | Sisi kotak | 25 mm |
 | Jumlah pasangan dipakai / diambil | 24 / 25 |
 | RMS reproyeksi | kiri 0.190, kanan 0.182, stereo 0.223 px |
-| Baseline `B` (hasil kalibrasi) | 10.31 cm (0.1031 m) — dekat 10 cm |
+| Baseline `B` (hasil kalibrasi) | 10.31 cm (0.1031 m), dekat 10 cm |
 | `f` kiri / `f` rektifikasi | 500.6 / 473.9 px |
 | `alpha` stereoRectify | 1 (tampak penuh), area valid 83.8% |
-| `B'` (koreksi jarak) | tidak dipakai — `B' = B` |
+| `B'` (koreksi jarak) | tidak dipakai, `B' = B` |
 | `δ` / `delta_px` (koreksi jarak) | 0 (tanpa `calib/range_*.json`) |
-| Fokus kamera (`focus_value`) | 421 — dipakai lagi otomatis saat merekam |
-| Komputer | ASUS ROG Strix G513RC — Ryzen 7 6800H, RAM 24 GB, RTX 3050, Windows 11 64-bit |
+| Fokus kamera (`focus_value`) | 421, dipakai lagi otomatis saat merekam |
+| Komputer | ASUS ROG Strix G513RC, Ryzen 7 6800H, RAM 24 GB, RTX 3050, Windows 11 64-bit |
 | Versi program | Python 3.13.0, OpenCV 5.1.0, NumPy 2.1.3 |
-| Uji versi alternatif | OpenCV 4.10.0 — seluruh tes lulus, SGBM 173 ms/frame (5.1: 150 ms) |
+| Uji versi alternatif | OpenCV 4.10.0, seluruh tes lulus, SGBM 173 ms/frame (5.1: 150 ms) |
 
 ### 12.2 Bukti rektifikasi
 
@@ -624,13 +624,13 @@ dalam, 25 mm, terdeteksi di kedua kamera), lalu diukur selisih baris `dy`
 
 ![Pasangan chessboard dan sudut terdeteksi](docs/kalibrasi_pasangan.png)
 
-*Pasangan mentah kamera kiri|kanan; titik warna = sudut papan yang terdeteksi
+*Pasangan mentah kamera kiri|kanan, titik warna = sudut papan yang terdeteksi
 `findChessboardCornersSB`.*
 
 ![Sebelum dan sesudah rektifikasi](docs/kalibrasi_rektifikasi.png)
 
 *Atas: mentah, baris sudut papan meleset 6.8 px antar kamera. Bawah: setelah
-rektifikasi, sudut yang sama jatuh di baris yang sama (0.15 px); garis kuning
+rektifikasi, sudut yang sama jatuh di baris yang sama (0.15 px), garis kuning
 menembus deretan sudut di kedua kamera. Hasil `tools/rectify_check.py` (fitur
 ORB) pada pasangan yang sama juga turun dari `dy` median 3.46 px menjadi
 0.00 px.*
@@ -643,7 +643,7 @@ python main.py --calib kamera --left 0 --right 1 --frames 60 --no-gui --out out
 
 Menghasilkan `out/left_rectified.png`, `right_rectified.png`, `disparity.png`,
 `depth.png`, `dashboard.png`, `data.npz`, `cloud.ply`, dan `info.json`.
-Tempel `dashboard.png` (2x2: kiri, kanan, disparity, kedalaman); `cloud.ply`
+Tempel `dashboard.png` (2x2: kiri, kanan, disparity, kedalaman), `cloud.ply`
 bisa dibuka di MeshLab bila laporan meminta point cloud.
 
 Contoh animasi dashboard saat berjalan (`docs/dashboard_kedalaman.gif`):
@@ -661,7 +661,7 @@ valid (lihat bagian 14).*
 | `numDisparities` / `min-jarak` | 64 / 100 cm |
 | Rasio piksel valid (disparity) | 66.1% (kamera langsung), 57.3% (frame video 600) |
 | Area valid rektifikasi (`valid_area`) | 83.8% |
-| Jarak terdekat yang terukur | ±1.0 m (batas `--min-jarak`); 1% piksel valid terdekat 1.08 m |
+| Jarak terdekat yang terukur | ±1.0 m (batas `--min-jarak`), 1% piksel valid terdekat 1.08 m |
 
 Tepi hitam di `disparity.png`/`depth.png` **bukan bug**: itu area tanpa
 kedalaman valid (pinggir rektifikasi `alpha=1`, selebar `numDisparities`
@@ -670,15 +670,16 @@ lengkap ada di bagian 14. Sebutkan persentase piksel valid di laporan dan
 jangan mengukur di tepi.
 
 Contoh pengukuran pada frame video 600 (`docs/subjek_objek_terukur.png`):
-subjek **193.1 cm** (jarak 272 cm) dan kardus **23.3 x 13.4 cm** (jarak
-233 cm). Kotak hijau = kotak pembatas subjek dari MOG2; kotak kuning =
-persegi minimum-area objek dari HSV.
+subjek **189.1 cm** (jarak 272 cm) dan kardus **23.3 x 13.4 cm** (jarak
+233 cm). Kotak hijau = kotak pembatas subjek dari MOG2, kotak kuning =
+persegi minimum-area objek dari HSV. Baris bayangan/lantai di bawah kaki
+dipotong sebelum kotak dihitung, jadi kotak berhenti di ujung kaki.
 
 ![Pengukuran subjek dan objek pada frame video](docs/subjek_objek_terukur.png)
 
 *Kiri: frame kiri terrektifikasi dengan kotak subjek (hijau) dan objek
 (kuning). Kanan: perbesaran 3x objek dengan panah lebar/tinggi. Tinggi subjek
-`h = h_px · Z / f`; dimensi objek dari `cv2.minAreaRect`, skala dari
+`h = h_px · Z / f`, dimensi objek dari `cv2.minAreaRect`, skala dari
 kedalaman median di dalam siluet.*
 
 ### 12.4 Hasil pengukuran
@@ -687,7 +688,7 @@ Dari `hasil/rekaman_ringkasan.json`:
 
 | Besaran | Program (cm) | Simpangan antar frame | Jarak ke kamera (cm) |
 |---|---|---|---|
-| Tinggi subjek | 193.1 | ±22.9 | 271.5 |
+| Tinggi subjek | 191.4 | ±23.4 | 271.5 |
 | Objek panjang | 26.3 | ±7.0 | 235.5 |
 | Objek pendek | 14.0 | ±2.5 | 235.5 |
 | Objek tebal | 14.4 | ±3.5 | 236.2 |
@@ -698,20 +699,20 @@ Dari `hasil/evaluasi.md`:
 
 | Besaran | Asli (cm) | Program (cm) | Galat (cm) | Galat (%) |
 |---|---|---|---|---|
-| Tinggi subjek | 170.0 | 193.1 | +23.1 | +13.6 |
-| Objek - panjang (muka depan) | 22.0 | 26.3 | +4.3 | +19.5 |
-| Objek - pendek (muka depan) | 21.0 | 14.0 | -7.0 | -33.1 |
+| Tinggi subjek | 170.0 | 191.4 | +21.4 | +12.6 |
+| Objek - panjang (muka depan) | 21.0 | 26.3 | +5.3 | +25.2 |
+| Objek - tinggi (muka depan) | 12.0 | 14.0 | +2.0 | +17.0 |
 | Objek - tebal (muka samping) | 12.0 | 14.4 | +2.4 | +19.7 |
 
-- **MAE**: 9.18 cm
-- **MAPE**: 21.47%
+- **MAE**: 7.77 cm
+- **MAPE**: 18.61%
 
 ### 12.6 Pembahasan galat
 
 Poin yang wajib dibahas (isi dengan angka Anda sendiri):
 
 1. **Bias jarak.** Tanpa koreksi bagian 6, jarak di 2 m terbaca meleset
-   sekitar `…%`; setelah koreksi `B'`/`δ`, galat turun ke `…%`. Penyebab:
+   sekitar `…%`, setelah koreksi `B'`/`δ`, galat turun ke `…%`. Penyebab:
    disparitas SGBM punya offset subpiksel dan baseline efektif tidak sama
    dengan baseline geometris.
 2. **Galat tinggi subjek.** Kesalahan tinggi sebanding dengan kesalahan
@@ -719,14 +720,14 @@ Poin yang wajib dibahas (isi dengan angka Anda sendiri):
    memperbaiki tinggi. Sisa galat berasal dari tepi siluet (kepala/alas kaki)
    dan piksel kedalaman yang tidak valid di sekitar rambut/alas.
 3. **Galat objek.** Sisi pendek (tebal) paling rawan karena hanya beberapa
-   puluh piksel; kesalahan 1 piksel berarti `…%`. Objek yang permukaannya
+   puluh piksel, kesalahan 1 piksel berarti `…%`. Objek yang permukaannya
    mengkilap atau berwarna mirip latar juga membuat HSV bocor.
 4. **Keterbatasan yang teramati.** _(isi, mis. dua kamera tidak tersinkron
    hardware sehingga objek bergerak bisa "dobel")_.
 
 ### 12.7 Video
 
-- Adegan: latar kosong (0-3 s) → Abdullah berdiri memegang kardus 22 x 21 x 12 cm
+- Adegan: latar kosong (0-3 s) → Abdullah berdiri memegang kardus 21 x 12 x 21 cm
   (3-25 s) → kardus diputar untuk muka samping/tebal (25-30 s).
 - Video pengukuran: _(isi, mis. `docs/rekaman.mp4` atau tautan Google Drive)_
 - Video hasil anotasi: `hasil/rekaman_hasil.mp4` (kiri: citra + kotak ukur,
@@ -783,40 +784,42 @@ tests/                      pytest (88 tes)
 
 ## 14. Cara kerja
 
-1. **Kalibrasi intrinsik** — `cv2.calibrateCamera` mencari `K` dan koefisien
+1. **Kalibrasi intrinsik**: `cv2.calibrateCamera` mencari `K` dan koefisien
    distorsi tiap kamera dari sudut chessboard.
-2. **Kalibrasi stereo** — `cv2.stereoCalibrate` mencari rotasi `R` dan
-   translasi `T`; `|T|` adalah baseline. Pasangan dengan galat reproyeksi besar
+2. **Kalibrasi stereo**: `cv2.stereoCalibrate` mencari rotasi `R` dan
+   translasi `T`, `|T|` adalah baseline. Pasangan dengan galat reproyeksi besar
    dibuang otomatis (`--max-reproj`). Urutan sudut chessboard dinormalkan
    (baris ke kanan, kolom ke bawah) karena `findChessboardCornersSB` bisa
-   mengembalikan urutan terbalik 180° pada salah satu kamera saja — kalau
+   mengembalikan urutan terbalik 180° pada salah satu kamera saja. Kalau
    dibiarkan, `stereoCalibrate` tetap selesai tetapi baseline-nya salah.
-3. **Rektifikasi** — `cv2.stereoRectify` (`alpha=1`) menghasilkan `R1, R2, P1,
-   P2, Q`; `cv2.initUndistortRectifyMap` memetakan citra mentah ke citra
+3. **Rektifikasi**: `cv2.stereoRectify` (`alpha=1`) menghasilkan `R1, R2, P1,
+   P2, Q`, `cv2.initUndistortRectifyMap` memetakan citra mentah ke citra
    sejajar, sehingga titik yang sama berada pada baris yang sama.
-4. **Disparity** — StereoSGBM pada citra abu-abu rektifikasi. Piksel tak cocok
+4. **Disparity**: StereoSGBM pada citra abu-abu rektifikasi. Piksel tak cocok
    ditandai tidak valid, lalu filter median.
-5. **Kedalaman** — untuk kamera terrektifikasi:
+5. **Kedalaman**: untuk kamera terrektifikasi:
 
    ```
    Z = f · B' / (d + δ)        B' dan δ dari bagian 6 (bila ada)
    Z = f · B  / d              tanpa koreksi
    ```
 
-6. **Tinggi subjek** — MOG2 memisahkan orang dari latar; komponen terbesar
-   diambil; kotak pembatas dihitung dengan syarat kolom terisi ≥ 50% tinggi
-   (tahan terhadap benda pendek di samping badan), lalu:
+6. **Tinggi subjek**: MOG2 memisahkan orang dari latar, komponen terbesar
+   diambil, kotak pembatas dihitung dengan syarat kolom terisi ≥ 50% tinggi
+   (tahan terhadap benda pendek di samping badan). Baris bayangan/lantai di
+   bawah kaki dibuang lebih dulu (baris tanpa kedalaman valid atau lebih jauh
+   dari subjek), supaya kotak berhenti di ujung kaki. Lalu:
 
    ```
    h_cm = h_px · Z_median / f
    ```
 
-7. **Dimensi objek** — threshold HSV → `cv2.minAreaRect` → dua sisi persegi
+7. **Dimensi objek**: threshold HSV → `cv2.minAreaRect` → dua sisi persegi
    panjang terkecil, masing-masing dikonversi ke cm dengan `Z` median objek.
    Tebal objek = sisi pendek pada segmen saat objek diputar 90°.
-8. **Agregasi** — tiap segmen diringkas dengan **median** antar frame (tahan
+8. **Agregasi**: tiap segmen diringkas dengan **median** antar frame (tahan
    terhadap outlier), simpangan baku dilaporkan sebagai ketidakpastian.
-9. **Point cloud** — tiap piksel valid diubah ke 3D: `X = (u-cx)Z/f`,
+9. **Point cloud**: tiap piksel valid diubah ke 3D: `X = (u-cx)Z/f`,
    `Y = (v-cy)Z/f`, `Z` seperti di atas.
 
 **Tepi hitam di disparity/kedalaman itu normal.** Hitam berarti "tidak ada
@@ -825,7 +828,7 @@ kedalaman valid", bukan bug:
 - Rektifikasi `alpha=1` mempertahankan seluruh bidang asli, jadi pinggir citra
   hasil warp kosong. Kalibrasi ini menyisakan area valid **83,8%**
   (`valid_area` di YAML).
-- SGBM mencocokkan piksel kiri `x` dengan kanan `x-d`; untuk `x` kecil tidak
+- SGBM mencocokkan piksel kiri `x` dengan kanan `x-d`, untuk `x` kecil tidak
   ada pasangan, sehingga selebar `numDisparities` kolom di kiri selalu kosong
   (64 px ≈ 10% lebar frame pada `--min-jarak 100`).
 - Daerah tanpa tekstur, terhalang, atau gagal uji `uniquenessRatio`/speckle
@@ -835,9 +838,9 @@ kedalaman valid", bukan bug:
 
 Untuk mengurangi tepi: `--min-jarak 200` (band kiri 64 → 32 px), atau
 kalibrasi ulang dengan `--alpha 0` (area valid ~98,5%, tetapi citra
-di-crop/zoom dan `f` rektifikasi berubah). Jangan mengukur di tepi; klik di
+di-crop/zoom dan `f` rektifikasi berubah). Jangan mengukur di tepi, klik di
 tengah atau pada subjek. Menambah jumlah pasangan kalibrasi **tidak**
-mengubah lebar tepi — hanya membuat isinya lebih rapi.
+mengubah lebar tepi, hanya membuat isinya lebih rapi.
 
 ---
 
@@ -860,13 +863,13 @@ mengubah lebar tepi — hanya membuat isinya lebih rapi.
 | `--out DIR` | folder hasil (default `out`) |
 | `--algo sgbm\|bm` | algoritma stereo matching |
 | `--num-disparities N` | rentang disparity (kelipatan 16). Default `0` = dihitung otomatis dari `--min-jarak`. |
-| `--min-jarak CM` | jarak terdekat yang mau diukur (default 100 cm); menentukan lebar rentang disparity |
-| `--fokus auto\|lock\|N` | `lock` (default) = autofokus mencari fokus lalu dikunci; `N` = fokus manual; `auto` = autofokus hidup (hanya pratinjau). Default saat merekam: nilai yang tercatat di YAML. |
+| `--min-jarak CM` | jarak terdekat yang mau diukur (default 100 cm), menentukan lebar rentang disparity |
+| `--fokus auto\|lock\|N` | `lock` (default) = autofokus mencari fokus lalu dikunci, `N` = fokus manual, `auto` = autofokus hidup (hanya pratinjau). Default saat merekam: nilai yang tercatat di YAML. |
 | `--block-size N` | ukuran blok matching (default 5) |
 | `--no-median` | matikan filter median |
 | `--list`, `--check` | daftar kalibrasi/kamera, validasi parameter |
 
-Jendela dashboard bisa ditarik/di-maximize (default 1200x990); koordinat klik
+Jendela dashboard bisa ditarik/di-maximize (default 1200x990), koordinat klik
 ikut disesuaikan saat ukuran jendela berubah.
 
 ### `tools/ukur_video.py`
@@ -909,16 +912,16 @@ pernah dipakai aplikasi). Yang diperiksa antara lain:
 
 - kalibrasi ujung-ke-ujung pada chessboard sintetis: baseline rig contoh
   kembali dalam 3% dan urutan sudut kiri/kanan konsisten
-  (`tests/test_calibrate_synth.py`);
-- `Z = f B / d` dan konsistensi `Q`, `P1`, `P2`;
+  (`tests/test_calibrate_synth.py`).
+- `Z = f B / d` dan konsistensi `Q`, `P1`, `P2`.
 - pengaman rektifikasi: alpha otomatis dipilih saat citra menyusut, dan citra
-  dengan rasio aspek berbeda ditolak dengan pesan jelas (`tests/test_calibration.py`);
+  dengan rasio aspek berbeda ditolak dengan pesan jelas (`tests/test_calibration.py`).
 - cakupan papan saat pengambilan gambar dihitung dan papan < 20% lebar frame
-  ditolak (`tests/test_calibrate_tool.py`);
-- `numDisparities` otomatis dari jarak terdekat (`tests/test_depth.py`);
-- baris epipolar sejajar setelah rektifikasi (fitur ORB);
-- regresi koreksi jarak mengembalikan `B'` dan `δ` yang diketahui;
-- tinggi subjek 1,20 m terbaca dalam 10% dan objek 24x18 cm dalam 12%;
+  ditolak (`tests/test_calibrate_tool.py`).
+- `numDisparities` otomatis dari jarak terdekat (`tests/test_depth.py`).
+- baris epipolar sejajar setelah rektifikasi (fitur ORB).
+- regresi koreksi jarak mengembalikan `B'` dan `δ` yang diketahui.
+- tinggi subjek 1,20 m terbaca dalam 10% dan objek 24x18 cm dalam 12%.
 - `ukur_video.py` ujung-ke-ujung pada video sintetis (CSV + JSON + evaluasi).
 
 ---
@@ -928,8 +931,8 @@ pernah dipakai aplikasi). Yang diperiksa antara lain:
 | Gejala | Penyebab / solusi |
 |---|---|
 | Sudut tidak terdeteksi | Pattern salah (pakai sudut dalam, bukan jumlah kotak), papan terpotong, blur, kontras kurang. |
-| Hanya satu kamera mendeteksi | Papan terlalu ke samping; pastikan terlihat di kedua kamera. |
-| RMS intrinsik > 0.5 px | Papan terlalu kecil di frame (< 20% lebar) atau blur. Dekatkan papan / pakai kotak lebih besar; cek juga `--fokus`. |
+| Hanya satu kamera mendeteksi | Papan terlalu ke samping, pastikan terlihat di kedua kamera. |
+| RMS intrinsik > 0.5 px | Papan terlalu kecil di frame (< 20% lebar) atau blur. Dekatkan papan / pakai kotak lebih besar, cek juga `--fokus`. |
 | RMS > 1 px / banyak pasangan dibuang | Variasi pose kurang, papan melengkung, gambar blur, kamera bergeser. Ambil ulang. |
 | Baseline miring (komponen T depan/belakang > 1 cm), area rektifikasi < 70% | `fx` kiri dan kanan beda > 2%. Penyebab: fokus kedua kamera tidak sama (autofokus masih aktif) atau papan terlalu kecil. Pakai `--fokus lock` atau satu nilai `--fokus N` untuk kedua kamera, dekatkan papan, kalibrasi ulang. |
 | Gambar tajam saat autofokus hidup, buram saat `--fokus N` | Nilai `N` tidak cocok dengan jarak kerja. Jalankan `python tools/cek_fokus.py --left 0 --right 1` di jarak kerja, lalu pakai nilai yang disarankan. |
@@ -938,32 +941,32 @@ pernah dipakai aplikasi). Yang diperiksa antara lain:
 | Jarak sistematis meleset 5-10% | Belum menjalankan `tools/kalibrasi_jarak.py` (bagian 6). |
 | Subjek tidak terdeteksi | 3 detik pertama bukan ruangan kosong, atau orang sudah ada saat latar dipelajari. Rekam ulang / tekan `b`. |
 | Tinggi subjek jauh meleset (mis. 235 cm untuk orang 170 cm) | Kaki/kepala terpotong frame, atau latar ikut terukur karena 3 detik pertama tidak kosong. Rekam ulang: ruangan kosong 3 detik, seluruh badan masuk frame, jarak 2-2,5 m. |
-| Objek tidak terdeteksi | `calib/warna_objek.json` belum ada atau HSV tidak pas; ulangi `tools/pilih_warna.py`. |
-| Ukuran objek berubah-ubah | Objek mengkilap / latar sewarna; pakai objek berwarna solid dan latar polos. |
+| Objek tidak terdeteksi | `calib/warna_objek.json` belum ada atau HSV tidak pas, ulangi `tools/pilih_warna.py`. |
+| Ukuran objek berubah-ubah | Objek mengkilap / latar sewarna, pakai objek berwarna solid dan latar polos. |
 | Dua kamera tidak bisa dibuka bersama | Turunkan resolusi/`--fps`, pakai MJPG, atau satu kamera stereo dengan `--sbs`. |
-| Permukaan polos tidak ada kedalaman | SGBM butuh tekstur; tambahkan pola/cahaya tidak langsung. |
+| Permukaan polos tidak ada kedalaman | SGBM butuh tekstur, tambahkan pola/cahaya tidak langsung. |
 | Tepi hitam lebar di peta disparity/kedalaman | Normal: pinggir rektifikasi `alpha=1`, `numDisparities` kolom kiri tanpa pasangan, dan daerah tak bertekstur. Perkecil dengan `--min-jarak` lebih besar atau `--alpha 0` saat kalibrasi (bagian 14). |
 | `Camera not opened` / gambar hitam di Windows | Izin kamera belum aktif: *Settings > Privacy & security > Camera* → "Camera access" + "Let desktop apps access your camera", lalu jalankan ulang terminal. |
 | Kamera 0 terbuka, kamera 1 gagal | Dua webcam identik bisa bertukar index. Cek `python main.py --list`, coba `--left 1 --right 0`, atau cabut-pasang salah satu kamera lalu jalankan ulang. |
-| Frame drop saat dua kamera aktif | Bandwidth USB berbagi; pakai `--fps 15`, resolusi 640x480, hubungkan ke port USB berbeda (hindari hub pasif), atau rekam `--sbs` bila memakai kamera stereo tunggal. |
+| Frame drop saat dua kamera aktif | Bandwidth USB berbagi, pakai `--fps 15`, resolusi 640x480, hubungkan ke port USB berbeda (hindari hub pasif), atau rekam `--sbs` bila memakai kamera stereo tunggal. |
 | Webcam EMEET tidak muncul di `--list` | Driver/EMEET Center belum terpasang, atau kamera sedang dipakai aplikasi lain (Teams/Zoom/OBS). Tutup aplikasi tersebut. |
-| Angka `double free` / crash saat keluar | Bug driver webcam; proses sudah selesai, hasil tetap tersimpan. |
+| Angka `double free` / crash saat keluar | Bug driver webcam, proses sudah selesai, hasil tetap tersimpan. |
 
 ---
 
 ## 19. Batasan
 
-- Dua kamera USB tidak tersinkron hardware; pengukuran statis lebih akurat
+- Dua kamera USB tidak tersinkron hardware, pengukuran statis lebih akurat
   daripada objek yang bergerak cepat.
 - Baseline kecil (~10 cm) membuat galat kedalaman tumbuh kuadratik terhadap
   jarak: pada 1 px galat disparity, 1 m sekitar ±1,6 cm dan 3 m sekitar ±14 cm.
 - Pengukuran tinggi mengasumsikan subjek berdiri **tegak dan menghadap
-  kamera**; membungkuk atau menekuk lutut membuat hasil lebih pendek.
-- Objek diasumsikan **persegi panjang / balok**; bentuk lain tetap terukur
+  kamera**, membungkuk atau menekuk lutut membuat hasil lebih pendek.
+- Objek diasumsikan **persegi panjang / balok**, bentuk lain tetap terukur
   tetapi dibaca sebagai kotak pembatasnya.
 - Kedalaman terbatas `numDisparities` (otomatis dari `--min-jarak`, default
   100 cm → 64 px). Pada baseline 10,3 cm dan `f` 474 px, 64 px berarti jarak
-  terdekat sekitar 0,76 m; yang lebih dekat dari itu tidak terukur, dan 64
+  terdekat sekitar 0,76 m, yang lebih dekat dari itu tidak terukur, dan 64
   kolom paling kiri tidak punya disparity.
 - Resolusi frame otomatis di-resize ke ukuran kalibrasi agar peta rektifikasi
   tetap sah.
