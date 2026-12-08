@@ -669,39 +669,42 @@ kolom kiri yang tidak punya pasangan, dan daerah tak bertekstur). Penjelasan
 lengkap ada di bagian 14. Sebutkan persentase piksel valid di laporan dan
 jangan mengukur di tepi.
 
-Contoh pengukuran objek pada frame video 600 (`docs/objek_terukur.png`):
-kotak kardus diukur **22.5 x 12.2 cm** pada jarak **150 cm**. Sisi 22 cm
-menghadap kamera; tebal 12 cm terbaca karena kotak dipegang dengan sisi
-22x12 menghadap kamera.
+Contoh pengukuran pada frame video 600 (`docs/subjek_objek_terukur.png`):
+subjek **193.1 cm** (jarak 272 cm) dan kardus **23.3 x 13.4 cm** (jarak
+233 cm). Kotak hijau = kotak pembatas subjek dari MOG2; kotak kuning =
+persegi minimum-area objek dari HSV.
 
-![Pengukuran objek pada frame video](docs/objek_terukur.png)
+![Pengukuran subjek dan objek pada frame video](docs/subjek_objek_terukur.png)
 
-*Kiri: frame kiri terrektifikasi dengan persegi minimum-area (kuning) dan
-label dimensi. Kanan: perbesaran 3x dengan panah lebar/tinggi. Program
-mengukur sisi kotak lewat `cv2.minAreaRect`, skalanya dari kedalaman median
-di dalam siluet: `cm = px · Z / f`.*
+*Kiri: frame kiri terrektifikasi dengan kotak subjek (hijau) dan objek
+(kuning). Kanan: perbesaran 3x objek dengan panah lebar/tinggi. Tinggi subjek
+`h = h_px · Z / f`; dimensi objek dari `cv2.minAreaRect`, skala dari
+kedalaman median di dalam siluet.*
 
 ### 12.4 Hasil pengukuran
 
 Dari `hasil/rekaman_ringkasan.json`:
 
-| Besaran | Program (cm) | Simpangan antar frame | Jarak objek ke kamera (cm) |
+| Besaran | Program (cm) | Simpangan antar frame | Jarak ke kamera (cm) |
 |---|---|---|---|
-| Tinggi subjek | _(isi)_ | _(isi)_ | _(isi)_ |
-| Objek panjang | _(isi)_ | _(isi)_ | _(isi)_ |
-| Objek pendek | _(isi)_ | _(isi)_ | _(isi)_ |
-| Objek tebal | _(isi)_ | _(isi)_ | _(isi)_ |
+| Tinggi subjek | 193.1 | ±22.9 | 271.5 |
+| Objek panjang | 26.3 | ±7.0 | 235.5 |
+| Objek pendek | 14.0 | ±2.5 | 235.5 |
+| Objek tebal | 14.4 | ±3.5 | 236.2 |
 
 ### 12.5 Evaluasi (MAE / MAPE)
 
-Tempel `hasil/evaluasi.md`:
+Dari `hasil/evaluasi.md`:
 
 | Besaran | Asli (cm) | Program (cm) | Galat (cm) | Galat (%) |
 |---|---|---|---|---|
-| _(isi)_ | | | | |
+| Tinggi subjek | 170.0 | 193.1 | +23.1 | +13.6 |
+| Objek - panjang (muka depan) | 22.0 | 26.3 | +4.3 | +19.5 |
+| Objek - pendek (muka depan) | 21.0 | 14.0 | -7.0 | -33.1 |
+| Objek - tebal (muka samping) | 12.0 | 14.4 | +2.4 | +19.7 |
 
-- **MAE**: _(isi)_ cm
-- **MAPE**: _(isi)_ %
+- **MAE**: 9.18 cm
+- **MAPE**: 21.47%
 
 ### 12.6 Pembahasan galat
 
