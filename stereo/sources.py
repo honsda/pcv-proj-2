@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp", ".ppm"}
 VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".mkv", ".wmv", ".m4v", ".webm"}
@@ -59,8 +60,73 @@ def resolve_camera_index(spec: int | str) -> int:
     raise SourceError(f"Kamera '{spec}' tidak ditemukan.\n{camera_hint()}")
 
 
+FOCUS_MODES = ("auto", "lock")
+
+
+def parse_focus(text) -> int | str | None:
+    """Ubah argumen ``--fokus`` menjadi mode atau nilai.
+
+    ``auto`` = autofokus dibiarkan hidup, ``lock`` = autofokus dibiarkan
+    mencari fokus lalu dikunci, angka = fokus manual.
+    """
+    if text is None or isinstance(text, int):
+        return text
+    value = str(text).strip().lower()
+    if value in ("", "none", "off"):
+        return None
+    if value in FOCUS_MODES:
+        return value
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise ValueError(
+            f"nilai fokus '{text}' tidak dikenal (pakai auto, lock, atau angka)"
+        ) from exc
+
+
+def read_focus(cap: cv2.VideoCapture) -> int | None:
+    """Nilai fokus yang dilaporkan driver, atau ``None`` bila tidak didukung."""
+    try:
+        value = float(cap.get(cv2.CAP_PROP_FOCUS))
+    except Exception:
+        return None
+    if not np.isfinite(value) or value < 0:
+        return None
+    return int(round(value))
+
+
+def lock_focus(cap: cv2.VideoCapture, index: int, frames: int = 30) -> int | None:
+    """Biarkan autofokus mencari fokus, lalu bekukan lensa di posisi itu.
+
+    Ini meniru cara Yuke mematikan autofokus lewat EMEETLINK: fokus yang sudah
+    bagus tidak diubah, hanya dibekukan supaya matriks ``K`` tetap berlaku.
+    Nilai 0 saat autofokus masih hidup biasanya hanya placeholder driver, jadi
+    hanya nilai > 0 yang dianggap valid dan ditulis balik.
+    """
+    for _ in range(max(frames, 1)):
+        cap.read()
+    cap.set(cv2.CAP_PROP_AUTOFOCUS, 0)
+    for _ in range(3):
+        cap.read()
+    value = read_focus(cap)
+    if value is not None and value > 0:
+        cap.set(cv2.CAP_PROP_FOCUS, int(value))
+        print(f"[info] kamera {index}: autofokus dikunci di nilai {value}")
+        return value
+    print(
+        f"[info] kamera {index}: autofokus dibekukan, tetapi driver tidak "
+        "melaporkan nilai fokusnya (pakai --fokus N dari tools/cek_fokus.py "
+        "bila nilainya perlu dipakai lagi)"
+    )
+    return None
+
+
 def open_camera(
-    spec: int | str, width: int, height: int, fps: int = 30, focus: int | None = None
+    spec: int | str,
+    width: int,
+    height: int,
+    fps: int = 30,
+    focus: int | str | None = None,
 ) -> cv2.VideoCapture:
     """Buka kamera dengan MJPG 640x480 (dua kamera USB biasanya butuh MJPG)."""
     index = resolve_camera_index(spec)
@@ -83,15 +149,28 @@ def open_camera(
     cap.set(cv2.CAP_PROP_FPS, fps)
     cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
-    # Autofokus harus mati: kalau fokus berubah setelah kalibrasi, matriks K
-    # tidak berlaku lagi dan disparitas jadi kacau (mayoritas piksel hitam).
-    if not cap.set(cv2.CAP_PROP_AUTOFOCUS, 0):
+    # Fokus harus tetap selama kalibrasi DAN perekaman. Kalau fokus berubah,
+    # matriks K tidak berlaku lagi dan disparitas jadi kacau (mayoritas piksel
+    # hitam). Mode:
+    #   auto -> biarkan autofokus hidup (hanya untuk pratinjau)
+    #   lock -> biarkan autofokus mencari, lalu bekukan (cara EMEETLINK)
+    #   N    -> fokus manual
+    mode = focus.lower() if isinstance(focus, str) else focus
+    if mode == "auto":
         print(
-            f"[info] autofokus kamera {index} tidak bisa dimatikan lewat OpenCV; "
-            "matikan manual bila disparitas tidak stabil"
+            f"[info] kamera {index}: autofokus AKTIF (jangan dipakai untuk "
+            "kalibrasi/rekaman; fokus bisa berubah di tengah jalan)"
         )
-    if focus is not None and not cap.set(cv2.CAP_PROP_FOCUS, int(focus)):
-        print(f"[info] kamera {index} menolak nilai fokus {focus}")
+    elif mode == "lock":
+        lock_focus(cap, index)
+    else:
+        if not cap.set(cv2.CAP_PROP_AUTOFOCUS, 0):
+            print(
+                f"[info] autofokus kamera {index} tidak bisa dimatikan lewat OpenCV; "
+                "matikan manual bila disparitas tidak stabil"
+            )
+        if mode is not None and not cap.set(cv2.CAP_PROP_FOCUS, int(mode)):
+            print(f"[info] kamera {index} menolak nilai fokus {mode}")
     return cap
 
 
@@ -105,12 +184,14 @@ class Stream:
         height: int = 480,
         fps: int = 30,
         loop: bool = True,
-        focus: int | None = None,
+        focus: int | str | None = None,
     ):
         self.spec = spec
         self.loop = loop
         self._image: np.ndarray | None = None
         self._cap: cv2.VideoCapture | None = None
+        self.focus_value: int | None = None
+        self.focus_mode = focus
 
         if is_image(spec):
             image = cv2.imread(str(spec), cv2.IMREAD_COLOR)
@@ -125,7 +206,15 @@ class Stream:
             self.kind = "video"
         else:
             self._cap = open_camera(spec, width, height, fps, focus)
+            self.focus_value = read_focus(self._cap)
+            # 0 saat mode lock biasanya placeholder, bukan fokus sebenarnya.
+            if self.focus_value == 0 and isinstance(focus, str) and focus.lower() == "lock":
+                self.focus_value = None
             self.kind = f"kamera {spec}"
+
+    @property
+    def is_camera(self) -> bool:
+        return self._cap is not None and self.kind.startswith("kamera")
 
     @property
     def static(self) -> bool:

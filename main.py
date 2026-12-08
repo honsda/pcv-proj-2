@@ -53,6 +53,7 @@ from stereo.sources import (
     StereoSource,
     Stream,
     list_cameras,
+    parse_focus,
 )
 from stereo.ui import COLORMAPS, Dashboard, ViewState
 
@@ -76,8 +77,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--width", type=int, default=640, help="lebar minta ke kamera")
     parser.add_argument("--height", type=int, default=480, help="tinggi minta ke kamera")
     parser.add_argument("--fps", type=int, default=30, help="fps kamera / timestamp CSV")
-    parser.add_argument("--fokus", type=int, default=None,
-                        help="nilai fokus kamera manual (autofokus selalu dimatikan)")
+    parser.add_argument("--fokus", type=parse_focus, default=None,
+                        help="auto (biarkan autofokus), lock (autofokus lalu dikunci), "
+                             "atau angka fokus manual (default: nilai dari kalibrasi)")
     parser.add_argument("--frames", type=int, default=0, help="batas frame (0 = semua)")
     parser.add_argument("--loop", action="store_true", help="ulang video saat habis")
     parser.add_argument("--probe", nargs=2, type=int, metavar=("U", "V"),
@@ -261,14 +263,31 @@ def run_gui(
     canvas = None
     last_time = time.perf_counter()
 
+    def window_to_canvas(x: int, y: int) -> tuple[int, int]:
+        """Samakan koordinat klik saat jendela diperbesar/diperkecil."""
+        if canvas is None:
+            return x, y
+        try:
+            wx, wy, ww, wh = cv2.getWindowImageRect(WINDOW)
+        except Exception:
+            return x, y
+        if ww <= 0 or wh <= 0:
+            return x, y
+        return (
+            int((x - wx) * canvas.shape[1] / ww),
+            int((y - wy) * canvas.shape[0] / wh),
+        )
+
     def on_mouse(event, x, y, _flags, _param):
         nonlocal probe
         if event == cv2.EVENT_LBUTTONDOWN:
-            point = dashboard.screen_to_image(x, y)
+            cx, cy = window_to_canvas(x, y)
+            point = dashboard.screen_to_image(cx, cy)
             if point is not None:
                 probe = point
 
-    cv2.namedWindow(WINDOW, cv2.WINDOW_AUTOSIZE)
+    cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
+    cv2.resizeWindow(WINDOW, 1200, 990)
     cv2.setMouseCallback(WINDOW, on_mouse)
     print(f"[info] sumber: {source.label}")
     print(f"[info] kalibrasi: {calib.name}, baseline {calib.baseline:.4f} {calib.units}")
@@ -494,6 +513,9 @@ def main(argv=None) -> int:
 
     try:
         calib = choose_calibration(args.calib)
+        if args.fokus is None and calib.focus_value is not None:
+            args.fokus = calib.focus_value
+            print(f"[info] memakai fokus dari kalibrasi: {calib.focus_value}")
         engine = StereoDepth(
             calib,
             DepthConfig(

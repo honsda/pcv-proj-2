@@ -19,6 +19,7 @@ Setelah selesai:
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from dataclasses import dataclass, field
@@ -378,6 +379,7 @@ def write_yaml(
     square_mm: float,
     name: str,
     alpha: float = 1.0,
+    focus_value: int | None = None,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fs = cv2.FileStorage(str(path), cv2.FILE_STORAGE_WRITE)
@@ -416,6 +418,8 @@ def write_yaml(
         fs.write("fix_k3", 1 if result.fix_k3 else 0)
         fs.write("valid_area", float(result.valid_area))
         fs.write("used_pairs", int(result.used))
+        if focus_value is not None:
+            fs.write("focus_value", int(focus_value))
     finally:
         fs.release()
 
@@ -457,6 +461,31 @@ def slug(text: str) -> str:
     return cleaned or "kamera"
 
 
+def read_focus_file(path: Path) -> int | None:
+    """Ambil satu nilai fokus dari ``focus.json`` hasil capture_pairs.py."""
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if str(data.get("mode", "")).lower() == "auto":
+        # Fokus yang masih bergerak tidak boleh dipakai ulang.
+        return None
+    values = []
+    for key in ("kiri", "kanan", "kamera"):
+        value = data.get(key)
+        if isinstance(value, (int, float)) and value >= 0:
+            values.append(int(value))
+    if not values:
+        return None
+    if len(set(values)) == 1:
+        return values[0]
+    # Kedua kamera sempat berhenti di nilai berbeda: pakai satu nilai tengah
+    # supaya kalibrasi dan perekaman tetap memakai fokus yang sama.
+    return int(round(sum(values) / len(values)))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Kalibrasi stereo dari pasangan gambar chessboard.",
@@ -475,6 +504,11 @@ def main() -> int:
     )
     parser.add_argument("--name", default="kamera", help="nama kalibrasi (default: kamera)")
     parser.add_argument("--out", default="calib", help="folder YAML keluaran")
+    parser.add_argument(
+        "--focus-file",
+        default=None,
+        help="focus.json hasil capture_pairs.py (default: <folder induk left-dir>/focus.json)",
+    )
     parser.add_argument("--min-pairs", type=int, default=8)
     parser.add_argument(
         "--max-reproj", type=float, default=1.0,
@@ -497,6 +531,14 @@ def main() -> int:
 
     name = slug(args.name)
     print(f"[info] pola {pattern[0]}x{pattern[1]} sudut dalam, kotak {args.square_mm} mm")
+    focus_path = (
+        Path(args.focus_file)
+        if args.focus_file
+        else Path(args.left_dir).parent / "focus.json"
+    )
+    focus_value = read_focus_file(focus_path)
+    if focus_value is not None:
+        print(f"[info] fokus dari {focus_path}: {focus_value}")
     pairs = pair_files(Path(args.left_dir), Path(args.right_dir))
     print(f"[info] {len(pairs)} pasangan gambar ditemukan\n")
 
@@ -511,7 +553,7 @@ def main() -> int:
     )
 
     yaml_path = Path(args.out) / f"stereo_calibration_{name}.yaml"
-    write_yaml(yaml_path, result, pattern, args.square_mm, name)
+    write_yaml(yaml_path, result, pattern, args.square_mm, name, focus_value=focus_value)
     print(f"\n[hasil] kalibrasi disimpan: {yaml_path.resolve()}")
 
     if not args.no_preview:

@@ -32,14 +32,37 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from stereo.sources import PairSource, SourceError, SplitSource, Stream  # noqa: E402
+from stereo.calibration import available_calibrations, load  # noqa: E402
+from stereo.sources import (  # noqa: E402
+    PairSource,
+    SourceError,
+    SplitSource,
+    Stream,
+    parse_focus,
+)
 
 WINDOW = "Rekam video stereo"
 MAX_PREVIEW_W = 1280
 
 
+def latest_focus() -> int | None:
+    """Fokus yang tercatat di kalibrasi terbaru (kalau ada)."""
+    files = available_calibrations()
+    if not files:
+        return None
+    newest = max(files, key=lambda path: path.stat().st_mtime)
+    try:
+        return load(newest).focus_value
+    except Exception:
+        return None
+
+
 def open_source(args):
     focus = getattr(args, "fokus", None)
+    if focus is None:
+        focus = latest_focus()
+        if focus is not None:
+            print(f"[info] memakai fokus dari kalibrasi: {focus}")
     if args.sbs is not None:
         spec = int(args.sbs) if str(args.sbs).isdigit() else args.sbs
         return SplitSource(
@@ -87,8 +110,9 @@ def main() -> int:
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--height", type=int, default=480)
     parser.add_argument("--fps", type=int, default=30)
-    parser.add_argument("--fokus", type=int, default=None,
-                        help="nilai fokus manual (autofokus selalu dimatikan)")
+    parser.add_argument("--fokus", type=parse_focus, default=None,
+                        help="auto (biarkan autofokus), lock (autofokus lalu dikunci), "
+                             "atau angka fokus manual (default: nilai dari kalibrasi)")
     parser.add_argument("--duration", type=float, default=0.0, help="berhenti otomatis setelah N detik")
     parser.add_argument("--auto", action="store_true", help="langsung merekam")
     parser.add_argument("--no-gui", action="store_true", help="rekam tanpa jendela (butuh --duration)")

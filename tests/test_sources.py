@@ -1,7 +1,16 @@
 import cv2
 import numpy as np
 
-from stereo.sources import PairSource, SplitSource, Stream
+from stereo.sources import PairSource, SplitSource, Stream, parse_focus
+
+
+def test_parse_focus_modes():
+    assert parse_focus("auto") == "auto"
+    assert parse_focus("LOCK") == "lock"
+    assert parse_focus("410") == 410
+    assert parse_focus(0) == 0
+    assert parse_focus(None) is None
+    assert parse_focus("off") is None
 
 
 def make_sbs_video(path, frames=4, size=(1280, 480)):

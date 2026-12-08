@@ -23,6 +23,7 @@ Tombol:
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -31,7 +32,13 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from stereo.sources import PairSource, SourceError, SplitSource, Stream  # noqa: E402
+from stereo.sources import (  # noqa: E402
+    PairSource,
+    SourceError,
+    SplitSource,
+    Stream,
+    parse_focus,
+)
 
 WINDOW = "Capture chessboard - stereo"
 
@@ -111,11 +118,17 @@ def main() -> int:
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--height", type=int, default=480)
     parser.add_argument("--fps", type=int, default=30)
-    parser.add_argument("--fokus", type=int, default=None,
-                        help="nilai fokus manual (autofokus selalu dimatikan)")
+    parser.add_argument("--fokus", type=parse_focus, default="lock",
+                        help="auto (biarkan autofokus), lock (autofokus lalu dikunci, "
+                             "default), atau angka fokus manual")
     parser.add_argument("--frames", type=int, default=0, help="berhenti setelah N frame (0 = terus)")
+    parser.add_argument("--min-coverage", type=float, default=MIN_COVERAGE,
+                        metavar="0-1",
+                        help=f"cakupan minimum papan sebagai fraksi lebar frame "
+                             f"(default: {MIN_COVERAGE:.2f}); turunkan mis. 0.15 untuk "
+                             "papan 25 mm di 1,5 m")
     parser.add_argument("--no-check", action="store_true",
-                        help="izinkan simpan walau chessboard tidak terdeteksi")
+                        help="izinkan simpan walau chessboard tidak terdeteksi / terlalu kecil")
     args = parser.parse_args()
 
     if args.sbs and (args.left or args.right):
@@ -125,6 +138,9 @@ def main() -> int:
             "Gunakan --left 0 --right 1 untuk dua kamera, "
             "atau --sbs 0 untuk satu kamera stereo."
         )
+    if not 0.0 <= args.min_coverage <= 1.0:
+        parser.error("--min-coverage harus antara 0 dan 1 (mis. 0.15)")
+    min_coverage = args.min_coverage
 
     try:
         focus = args.fokus
@@ -146,6 +162,32 @@ def main() -> int:
     right_dir = out / "right"
     left_dir.mkdir(parents=True, exist_ok=True)
     right_dir.mkdir(parents=True, exist_ok=True)
+
+    # Catat fokus yang dipakai. tools/calibrate_stereo.py menyalin nilainya ke
+    # YAML, lalu main.py / rekam_video.py memakainya lagi supaya fokus saat
+    # kalibrasi dan saat merekam benar-benar sama.
+    if isinstance(args.fokus, int):
+        # Nilai manual adalah yang diminta, bukan hasil baca driver yang bisa
+        # berbeda karena pembulatan.
+        focus_info = {"kiri": args.fokus, "kanan": args.fokus}
+        if isinstance(source, SplitSource):
+            focus_info = {"kamera": args.fokus}
+    elif args.fokus == "auto":
+        # Autofokus bisa melaporkan 0 sebagai placeholder; jangan sampai nilai
+        # itu ikut tersimpan dan dipakai lagi sebagai fokus manual.
+        focus_info = {"kiri": None, "kanan": None}
+        if isinstance(source, SplitSource):
+            focus_info = {"kamera": None}
+    elif isinstance(source, PairSource):
+        focus_info = {"kiri": source.left.focus_value, "kanan": source.right.focus_value}
+    elif isinstance(source, SplitSource):
+        focus_info = {"kamera": source.stream.focus_value}
+    else:
+        focus_info = {}
+    mode = "manual" if isinstance(args.fokus, int) else (args.fokus or "manual")
+    focus_info["mode"] = mode
+    focus_file = out / "focus.json"
+    focus_file.write_text(json.dumps(focus_info, indent=2) + "\n", encoding="utf-8")
     index = next_index(left_dir, args.prefix)
     pattern = (args.pattern[0], args.pattern[1])
     saved = 0
@@ -154,6 +196,10 @@ def main() -> int:
     print(f"[info] sumber: {source.label}")
     print(f"[info] pola {pattern[0]}x{pattern[1]} sudut dalam")
     print(f"[info] simpan ke: {out.resolve()}")
+    nilai_fokus = {
+        k: v for k, v in focus_info.items() if k != "mode" and v is not None
+    }
+    print(f"[info] fokus: {focus_info['mode']} {nilai_fokus if nilai_fokus else ''}".rstrip())
     print("[info] s/spasi simpan, q/Esc keluar")
 
     cv2.namedWindow(WINDOW, cv2.WINDOW_AUTOSIZE)
@@ -172,7 +218,7 @@ def main() -> int:
             cover_l = coverage(corners_l, pattern, left.shape[1]) if corners_l is not None else 0.0
             cover_r = coverage(corners_r, pattern, right.shape[1]) if corners_r is not None else 0.0
             cover = min(cover_l, cover_r)
-            too_small = both and cover < MIN_COVERAGE
+            too_small = both and cover < min_coverage
 
             view_l = left.copy()
             view_r = right.copy()
@@ -198,7 +244,7 @@ def main() -> int:
             cv2.putText(
                 canvas,
                 f"tersimpan: {saved}   frame: {frame_index}   "
-                f"papan {cover * 100:.0f}% (min {MIN_COVERAGE * 100:.0f}%)   s=simpan  q=keluar",
+                f"papan {cover * 100:.0f}% (min {min_coverage * 100:.0f}%)   s=simpan  q=keluar",
                 (10, canvas.shape[0] - 12),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.55,
@@ -218,7 +264,7 @@ def main() -> int:
                 if too_small and not args.no_check:
                     print(
                         f"[info] belum disimpan: papan hanya {cover * 100:.0f}% lebar frame "
-                        f"(minimal {MIN_COVERAGE * 100:.0f}%). Dekatkan papan / pakai kotak "
+                        f"(minimal {min_coverage * 100:.0f}%). Dekatkan papan / pakai kotak "
                         "yang lebih besar, kalau tidak fx & baseline tidak akan stabil."
                     )
                     continue
@@ -242,12 +288,18 @@ def main() -> int:
         cv2.destroyAllWindows()
 
     print(f"[hasil] {saved} pasangan tersimpan di {out.resolve()}")
+    if nilai_fokus:
+        print(f"[hasil] fokus dicatat di {focus_file.name}: {nilai_fokus}")
     if saved:
         print("Langkah berikutnya:")
         print(
             f"  python tools/calibrate_stereo.py --left-dir {left_dir} "
             f"--right-dir {right_dir} --pattern {pattern[0]} {pattern[1]} "
             f"--square-mm 25 --name kamera"
+        )
+        print(
+            "  (nilai fokus dari focus.json otomatis ikut disimpan ke YAML, "
+            "lalu dipakai lagi saat merekam)"
         )
     return 0
 

@@ -122,6 +122,9 @@ class StereoCalibration:
     Q: np.ndarray
     image_size: tuple[int, int]
     units_hint: str | None = None
+    # Nilai fokus kamera saat kalibrasi (opsional). Dipakai lagi saat merekam
+    # supaya fokus tidak berubah dan matriks K tetap berlaku.
+    focus_value: int | None = None
     # Koreksi jarak (opsional). Lihat tools/kalibrasi_jarak.py.
     # Z = f * B' / (d + delta) dengan B' = range_baseline.
     range_delta: float = 0.0
@@ -275,6 +278,12 @@ class StereoCalibration:
 
         add("ukuran citra", self.width > 0 and self.height > 0, f"{self.width}x{self.height}")
         add("baseline", self.baseline > 0, f"{self.baseline:.4f} ({self.units})")
+        if self.focus_value is not None:
+            add(
+                "fokus kamera tercatat",
+                True,
+                f"{self.focus_value} (dipakai lagi otomatis saat merekam)",
+            )
 
         # Kesehatan rektifikasi: kalau distorsi overfit, stereoRectify memperkecil
         # citra sehingga sebagian besar frame jadi bingkai hitam dan disparity
@@ -451,6 +460,13 @@ def load(source: str | Path) -> StereoCalibration:
             data[key] = np.asarray(node.mat(), dtype=np.float64)
         units_node = storage.getNode("units")
         units_hint = None if units_node.empty() else units_node.string().strip().lower()
+        focus_node = storage.getNode("focus_value")
+        focus_value = None
+        if not focus_node.empty():
+            try:
+                focus_value = int(round(focus_node.real()))
+            except Exception:
+                focus_value = None
     finally:
         storage.release()
 
@@ -474,6 +490,7 @@ def load(source: str | Path) -> StereoCalibration:
         Q=data["Q"],
         image_size=(int(size[0]), int(size[1])),
         units_hint=units_hint,
+        focus_value=focus_value,
     )
     load_range_correction(calib)
     return calib

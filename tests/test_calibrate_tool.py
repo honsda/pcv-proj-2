@@ -49,10 +49,11 @@ def test_write_yaml_roundtrip(tmp_path):
     )
 
     path = tmp_path / "stereo_calibration_uji.yaml"
-    calibrate_stereo.write_yaml(path, result, (9, 6), 25.0, "uji")
+    calibrate_stereo.write_yaml(path, result, (9, 6), 25.0, "uji", focus_value=410)
     loaded = load(path)
 
     assert loaded.image_size == (640, 480)
+    assert loaded.focus_value == 410
     assert loaded.baseline == pytest.approx(example.baseline, rel=1e-6)
     assert loaded.units == "m"
     assert loaded.mtx_left.shape == (3, 3)
@@ -81,3 +82,21 @@ def test_cakupan_papan_dihitung_dari_lebar_sudut():
     kecil[:, :, 0, 0] = 100 + np.arange(cols) * 5  # lebar 35 px
     assert coverage(kecil, (cols, rows), 640) < MIN_COVERAGE
     assert MIN_COVERAGE < GOOD_COVERAGE
+
+
+def test_read_focus_file(tmp_path):
+    import json
+
+    path = tmp_path / "focus.json"
+    path.write_text(json.dumps({"kiri": 410, "kanan": 410, "mode": "lock"}), encoding="utf-8")
+    assert calibrate_stereo.read_focus_file(path) == 410
+
+    path.write_text(json.dumps({"kiri": 400, "kanan": 420}), encoding="utf-8")
+    assert calibrate_stereo.read_focus_file(path) == 410
+
+    path.write_text(json.dumps({"kiri": 0, "kanan": 0, "mode": "auto"}), encoding="utf-8")
+    assert calibrate_stereo.read_focus_file(path) is None
+
+    path.write_text(json.dumps({"kiri": -1, "kanan": -1}), encoding="utf-8")
+    assert calibrate_stereo.read_focus_file(path) is None
+    assert calibrate_stereo.read_focus_file(tmp_path / "tidak-ada.json") is None
